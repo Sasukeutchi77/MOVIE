@@ -5,7 +5,6 @@ import com.example.data.model.MangaChapter
 import com.example.data.model.MangaPage
 import com.example.data.model.MediaEpisode
 import com.example.data.model.MediaSection
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UpcomingRelease
 
 object CuratedCatalog {
@@ -69,8 +68,7 @@ object CuratedCatalog {
             releaseDateLabel = "dans 3 jours",
             studioName = "Ciné Faso Studios",
             posterUrl = IMG_BULLRUN,
-            trailerUrl = STREAM_BLAZES,
-            requiredPlan = SubscriptionPlan.FREE
+            trailerUrl = STREAM_BLAZES
         ),
         UpcomingRelease(
             id = "up_eclipse_ouaga",
@@ -81,8 +79,7 @@ object CuratedCatalog {
             releaseDateLabel = "le 14 Décembre",
             studioName = "Sya Pictures",
             posterUrl = IMG_BLAZES,
-            trailerUrl = STREAM_ESCAPES,
-            requiredPlan = SubscriptionPlan.ESSENTIAL
+            trailerUrl = STREAM_ESCAPES
         ),
         UpcomingRelease(
             id = "up_ronin_sahel",
@@ -93,8 +90,7 @@ object CuratedCatalog {
             releaseDateLabel = "le 20 Décembre",
             studioName = "Sahel Animé",
             posterUrl = IMG_SINTEL,
-            trailerUrl = STREAM_SINTEL,
-            requiredPlan = SubscriptionPlan.FREE
+            trailerUrl = STREAM_SINTEL
         ),
         UpcomingRelease(
             id = "up_minuit_gare",
@@ -105,8 +101,7 @@ object CuratedCatalog {
             releaseDateLabel = "le 28 Décembre",
             studioName = "Studio Minuit",
             posterUrl = IMG_MELTDOWNS,
-            trailerUrl = STREAM_MELTDOWNS,
-            requiredPlan = SubscriptionPlan.VIP
+            trailerUrl = STREAM_MELTDOWNS
         )
     )
 
@@ -128,12 +123,12 @@ object CuratedCatalog {
             backdropUrl = IMG_TEARS,
             videoUrl = STREAM_TEARS,
             trailerUrl = STREAM_BLAZES,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 9.2,
             viewsCount = 18420,
             downloadsCount = 4120,
             featured = true,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Science-Fiction & Cyber"
         ),
         CatalogMedia(
             id = "film_sintel_dragon",
@@ -151,12 +146,12 @@ object CuratedCatalog {
             backdropUrl = IMG_SINTEL,
             videoUrl = STREAM_SINTEL,
             trailerUrl = STREAM_ESCAPES,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 9.4,
             viewsCount = 24100,
             downloadsCount = 6310,
             featured = true,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Sagas Épiques"
         ),
         CatalogMedia(
             id = "film_nuit_bobo",
@@ -174,12 +169,12 @@ object CuratedCatalog {
             backdropUrl = IMG_FUN,
             videoUrl = STREAM_FUN,
             trailerUrl = STREAM_JOY,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 8.6,
             viewsCount = 14900,
             downloadsCount = 2900,
             featured = false,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Pépites du Faso"
         ),
         CatalogMedia(
             id = "film_ombres_sombre",
@@ -197,12 +192,12 @@ object CuratedCatalog {
             backdropUrl = IMG_MELTDOWNS,
             videoUrl = STREAM_MELTDOWNS,
             trailerUrl = STREAM_MELTDOWNS,
-            requiredPlan = SubscriptionPlan.ESSENTIAL.name,
             rating = 8.8,
             viewsCount = 11300,
             downloadsCount = 3450,
             featured = false,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Soirée Frissons"
         ),
         CatalogMedia(
             id = "film_horizon_sahel",
@@ -220,12 +215,12 @@ object CuratedCatalog {
             backdropUrl = IMG_JOY,
             videoUrl = STREAM_JOY,
             trailerUrl = STREAM_FUN,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 9.0,
             viewsCount = 9840,
             downloadsCount = 2110,
             featured = false,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Pépites du Faso"
         ),
         CatalogMedia(
             id = "film_route_poussiere",
@@ -243,12 +238,12 @@ object CuratedCatalog {
             backdropUrl = IMG_SUBARU,
             videoUrl = STREAM_SUBARU,
             trailerUrl = STREAM_ESCAPES,
-            requiredPlan = SubscriptionPlan.ESSENTIAL.name,
             rating = 8.4,
             viewsCount = 7420,
             downloadsCount = 1850,
             featured = false,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Soirée Frissons"
         ),
         CatalogMedia(
             id = "film_memoires_fespaco",
@@ -266,12 +261,12 @@ object CuratedCatalog {
             backdropUrl = IMG_BULLRUN,
             videoUrl = STREAM_BULLRUN,
             trailerUrl = STREAM_JOY,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 8.9,
             viewsCount = 6120,
             downloadsCount = 1230,
             featured = false,
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Pépites du Faso"
         ),
 
         // === SERIES ===
@@ -291,17 +286,17 @@ object CuratedCatalog {
             backdropUrl = IMG_BLAZES,
             videoUrl = STREAM_BLAZES,
             trailerUrl = STREAM_BLAZES,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 9.1,
             viewsCount = 31200,
             downloadsCount = 8750,
             featured = true,
             episodes = listOf(
-                MediaEpisode(1, "Épisode 1 : Signal Crypté", 46, STREAM_BLAZES).toMap(),
-                MediaEpisode(2, "Épisode 2 : L'Ombre du Marché", 48, STREAM_ESCAPES).toMap(),
+                MediaEpisode(1, "Épisode 1 : Signal Crypté", 46, STREAM_BLAZES, introStartSec = 3, introEndSec = 18).toMap(),
+                MediaEpisode(2, "Épisode 2 : L'Ombre du Marché", 48, STREAM_ESCAPES, introStartSec = 3, introEndSec = 18).toMap(),
                 MediaEpisode(3, "Épisode 3 : Point de Rupture", 51, STREAM_TEARS).toMap()
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Pépites du Faso"
         ),
         CatalogMedia(
             id = "serie_royaume_savane",
@@ -319,17 +314,17 @@ object CuratedCatalog {
             backdropUrl = IMG_ESCAPES,
             videoUrl = STREAM_ESCAPES,
             trailerUrl = STREAM_ESCAPES,
-            requiredPlan = SubscriptionPlan.ESSENTIAL.name,
             rating = 9.3,
             viewsCount = 19400,
             downloadsCount = 5210,
             featured = false,
             episodes = listOf(
-                MediaEpisode(1, "Épisode 1 : Le Serment d'Or", 52, STREAM_ESCAPES).toMap(),
+                MediaEpisode(1, "Épisode 1 : Le Serment d'Or", 52, STREAM_ESCAPES, introStartSec = 3, introEndSec = 18).toMap(),
                 MediaEpisode(2, "Épisode 2 : La Cour des Anciens", 49, STREAM_SINTEL).toMap(),
                 MediaEpisode(3, "Épisode 3 : L'Éclipse", 55, STREAM_BLAZES).toMap()
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Sagas Épiques"
         ),
         CatalogMedia(
             id = "serie_maquis_folie",
@@ -347,17 +342,17 @@ object CuratedCatalog {
             backdropUrl = IMG_BIG_BUCK,
             videoUrl = STREAM_BIG_BUCK,
             trailerUrl = STREAM_FUN,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 8.7,
             viewsCount = 27800,
             downloadsCount = 7400,
             featured = false,
             episodes = listOf(
-                MediaEpisode(1, "Épisode 1 : Brochettes VIP", 26, STREAM_BIG_BUCK).toMap(),
+                MediaEpisode(1, "Épisode 1 : Brochettes VIP", 26, STREAM_BIG_BUCK, introStartSec = 3, introEndSec = 18).toMap(),
                 MediaEpisode(2, "Épisode 2 : Le Mariage Surprise", 28, STREAM_FUN).toMap(),
                 MediaEpisode(3, "Épisode 3 : Panne de Son", 27, STREAM_JOY).toMap()
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Pépites du Faso"
         ),
         CatalogMedia(
             id = "serie_machine_reves",
@@ -375,16 +370,16 @@ object CuratedCatalog {
             backdropUrl = IMG_ELEPHANTS,
             videoUrl = STREAM_ELEPHANTS,
             trailerUrl = STREAM_MELTDOWNS,
-            requiredPlan = SubscriptionPlan.VIP.name,
             rating = 9.0,
             viewsCount = 12300,
             downloadsCount = 3980,
             featured = false,
             episodes = listOf(
-                MediaEpisode(1, "Épisode 1 : Rouages", 42, STREAM_ELEPHANTS).toMap(),
+                MediaEpisode(1, "Épisode 1 : Rouages", 42, STREAM_ELEPHANTS, introStartSec = 3, introEndSec = 18).toMap(),
                 MediaEpisode(2, "Épisode 2 : Fréquence Zéro", 44, STREAM_MELTDOWNS).toMap()
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Science-Fiction & Cyber"
         ),
 
         // === MANGA & ANIME (avec Épisodes Animé + Chapitres Scans Manga) ===
@@ -404,13 +399,12 @@ object CuratedCatalog {
             backdropUrl = IMG_SINTEL,
             videoUrl = STREAM_SINTEL,
             trailerUrl = STREAM_BLAZES,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 9.5,
             viewsCount = 42500,
             downloadsCount = 11900,
             featured = true,
             episodes = listOf(
-                MediaEpisode(1, "Épisode 1 : L'Éveil de la Braise", 24, STREAM_SINTEL).toMap(),
+                MediaEpisode(1, "Épisode 1 : L'Éveil de la Braise", 24, STREAM_SINTEL, introStartSec = 3, introEndSec = 18).toMap(),
                 MediaEpisode(2, "Épisode 2 : Le Tournoi d'Obsidienne", 24, STREAM_BLAZES).toMap(),
                 MediaEpisode(3, "Épisode 3 : Serment de Fer", 25, STREAM_TEARS).toMap()
             ),
@@ -435,7 +429,8 @@ object CuratedCatalog {
                     )
                 )
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Top Shonen & Animé"
         ),
         CatalogMedia(
             id = "manga_protocole_neon",
@@ -453,7 +448,6 @@ object CuratedCatalog {
             backdropUrl = IMG_TEARS,
             videoUrl = STREAM_TEARS,
             trailerUrl = STREAM_TEARS,
-            requiredPlan = SubscriptionPlan.ESSENTIAL.name,
             rating = 9.2,
             viewsCount = 29400,
             downloadsCount = 8200,
@@ -473,7 +467,8 @@ object CuratedCatalog {
                     )
                 )
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Science-Fiction & Cyber"
         ),
         CatalogMedia(
             id = "manga_monde_autre",
@@ -491,7 +486,6 @@ object CuratedCatalog {
             backdropUrl = IMG_BIG_BUCK,
             videoUrl = STREAM_BIG_BUCK,
             trailerUrl = STREAM_ESCAPES,
-            requiredPlan = SubscriptionPlan.FREE.name,
             rating = 8.9,
             viewsCount = 21700,
             downloadsCount = 6100,
@@ -511,7 +505,8 @@ object CuratedCatalog {
                     )
                 )
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Top Shonen & Animé"
         ),
         CatalogMedia(
             id = "manga_gardien_ombres",
@@ -529,7 +524,6 @@ object CuratedCatalog {
             backdropUrl = IMG_MELTDOWNS,
             videoUrl = STREAM_MELTDOWNS,
             trailerUrl = STREAM_SINTEL,
-            requiredPlan = SubscriptionPlan.VIP.name,
             rating = 9.1,
             viewsCount = 18600,
             downloadsCount = 5400,
@@ -548,7 +542,8 @@ object CuratedCatalog {
                     )
                 )
             ),
-            bundledOnly = true
+            bundledOnly = true,
+            collectionTag = "Top Shonen & Animé"
         )
     )
 }

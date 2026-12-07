@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MediaReviewEntity::class,
         UpcomingReminderEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FasoCinemaDatabase : RoomDatabase() {
@@ -29,7 +29,7 @@ abstract class FasoCinemaDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: FasoCinemaDatabase? = null
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE offline_downloads ADD COLUMN qualityLabel TEXT NOT NULL DEFAULT 'STANDARD'")
                 db.execSQL("ALTER TABLE local_users ADD COLUMN downloadQuality TEXT NOT NULL DEFAULT 'STANDARD'")
@@ -59,6 +59,15 @@ abstract class FasoCinemaDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cached_catalog ADD COLUMN collectionTag TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE cached_catalog ADD COLUMN mangaChaptersJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE published_media ADD COLUMN collectionTag TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE published_media ADD COLUMN mangaChaptersJson TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         fun getInstance(context: Context): FasoCinemaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -66,7 +75,7 @@ abstract class FasoCinemaDatabase : RoomDatabase() {
                     FasoCinemaDatabase::class.java,
                     "faso_cinema_local_v2.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }

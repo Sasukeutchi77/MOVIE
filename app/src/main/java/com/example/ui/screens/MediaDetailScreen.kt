@@ -35,14 +35,16 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Theaters
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,7 +53,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,11 +75,14 @@ import com.example.R
 import com.example.data.local.DownloadStatus
 import com.example.data.local.OfflineDownloadEntity
 import com.example.data.model.CatalogMedia
+import com.example.data.model.DownloadQuality
+import com.example.data.model.MangaChapter
 import com.example.data.model.MediaEpisode
 import com.example.data.model.MediaReview
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.WatchHistoryEntry
 import com.example.ui.components.PosterMediaCard
+import com.example.ui.components.QualityPickerPurpose
+import com.example.ui.components.QualitySelectionDialog
 import com.example.ui.theme.CinemaGold
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.EmeraldOffline
@@ -88,6 +92,7 @@ import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,31 +100,38 @@ fun MediaDetailScreen(
     media: CatalogMedia,
     similarMedia: List<CatalogMedia>,
     reviews: List<MediaReview>,
-    userPlan: SubscriptionPlan,
     inWatchlist: Boolean,
     isLiked: Boolean,
     watchProgress: WatchHistoryEntry?,
     downloads: List<OfflineDownloadEntity>,
+    defaultQuality: DownloadQuality,
+    availableStorageLabel: String,
+    savedMangaProgress: Pair<Int, Int>? = null,
     onBack: () -> Unit,
-    onPlayEpisode: (MediaEpisode) -> Unit,
+    onPlayEpisode: (MediaEpisode, DownloadQuality) -> Unit,
     onPlayTrailer: () -> Unit,
+    onStartWatchParty: (MediaEpisode) -> Unit = {},
     onOpenMangaChapter: (Int) -> Unit,
-    onDownloadEpisode: (MediaEpisode) -> Unit,
-    onDownloadAllEpisodes: () -> Unit,
+    onDownloadMangaChapter: (MangaChapter) -> Unit = {},
+    onDownloadEpisode: (MediaEpisode, DownloadQuality) -> Unit,
+    onDownloadSeasonEpisodes: (List<MediaEpisode>, DownloadQuality) -> Unit,
     onDeleteDownload: (String) -> Unit,
     onToggleWatchlist: () -> Unit,
     onToggleLike: () -> Unit,
     onSubmitReview: (Int, String) -> Unit,
     onDeleteReview: (String) -> Unit,
-    onSelectSimilar: (CatalogMedia) -> Unit,
-    onNavigateToSubscription: () -> Unit
+    onSelectSimilar: (CatalogMedia) -> Unit
 ) {
     BackHandler { onBack() }
 
-    val episodes = remember(media) { media.parsedEpisodes() }
+    val allEpisodes = remember(media) { media.parsedEpisodes() }
+    val seasons = remember(media) { media.seasons() }
+    var selectedSeason by remember(media.id) { mutableIntStateOf(seasons.first()) }
+    val seasonEpisodes = remember(media, selectedSeason) { media.episodesForSeason(selectedSeason) }
     val chapters = remember(media) { media.mangaChapters }
-    val hasSubscriptionAccess = userPlan.canAccess(media.requiredPlanEnum())
-    var showUpgradeDialog by remember { mutableStateOf(false) }
+
+    var selectedQuality by remember(media.id, defaultQuality) { mutableStateOf(defaultQuality) }
+    var pendingQualityPicker by remember { mutableStateOf<Pair<MediaEpisode, QualityPickerPurpose>?>(null) }
 
     var reviewStars by remember { mutableIntStateOf(5) }
     var reviewComment by remember { mutableStateOf("") }
@@ -127,16 +139,22 @@ fun MediaDetailScreen(
     val downloadsMap = remember(downloads, media.id) {
         downloads.filter { it.mediaId == media.id }.associateBy { it.episodeNumber }
     }
-    val allEpisodesDownloaded = remember(episodes, downloadsMap) {
-        episodes.isNotEmpty() && episodes.all { downloadsMap[it.number]?.status == DownloadStatus.COMPLETED.name }
+    val allSeasonDownloaded = remember(seasonEpisodes, downloadsMap) {
+        seasonEpisodes.isNotEmpty() && seasonEpisodes.all {
+            downloadsMap[it.number]?.status == DownloadStatus.COMPLETED.name
+        }
     }
 
-    val resumeEpisode = remember(episodes, watchProgress) {
+    val resumeEpisode = remember(allEpisodes, watchProgress) {
         if (watchProgress != null && watchProgress.progressFraction in 0.02f..0.95f) {
-            episodes.firstOrNull { it.number == watchProgress.episodeNumber.toInt() } ?: episodes.first()
+            allEpisodes.firstOrNull { it.number == watchProgress.episodeNumber.toInt() } ?: allEpisodes.first()
         } else {
-            episodes.first()
+            allEpisodes.first()
         }
+    }
+    val currentVariants = remember(media, resumeEpisode) { media.variantsFor(resumeEpisode) }
+    val selectedVariant = remember(currentVariants, selectedQuality) {
+        currentVariants.firstOrNull { it.qualityEnum() == selectedQuality } ?: currentVariants.first()
     }
 
     val mediaReviews = remember(reviews, media.id) {
@@ -158,7 +176,7 @@ fun MediaDetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(310.dp)
+                    .height(300.dp)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
@@ -221,16 +239,30 @@ fun MediaDetailScreen(
                             )
                         }
                         Surface(
-                            color = if (media.requiredPlanEnum() == SubscriptionPlan.FREE) EmeraldOffline.copy(alpha = 0.2f) else CinemaGold.copy(alpha = 0.2f),
+                            color = EmeraldOffline.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = if (media.requiredPlanEnum() == SubscriptionPlan.FREE) "Gratuit" else "Forfait ${media.requiredPlanEnum().title}",
+                                text = "Accès Gratuit",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (media.requiredPlanEnum() == SubscriptionPlan.FREE) EmeraldOffline else CinemaGold,
+                                color = EmeraldOffline,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
+                        }
+                        if (seasons.size > 1) {
+                            Surface(
+                                color = CinemaGold.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "${seasons.size} saisons",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CinemaGold,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -244,7 +276,7 @@ fun MediaDetailScreen(
             }
         }
 
-        // Metadata & Actions
+        // Metadata, Quality Selector & Actions
         item {
             Column(modifier = Modifier.padding(horizontal = 18.dp)) {
                 Row(
@@ -254,7 +286,7 @@ fun MediaDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Star, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(String.format("%.1f", media.rating), color = CinemaGold, fontWeight = FontWeight.Bold)
+                        Text(String.format(Locale.FRANCE, "%.1f", media.rating), color = CinemaGold, fontWeight = FontWeight.Bold)
                     }
                     Text("${media.releaseYear}", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                     Text("${media.durationMinutes} min", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
@@ -278,6 +310,56 @@ fun MediaDetailScreen(
                     color = CinemaGold
                 )
 
+                // Quality Variant Selector Chips (480p / 720p / 1080p with estimated MB)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Qualité sélectionnée (lecture & téléchargement) :",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    currentVariants.forEach { variant ->
+                        val qEnum = variant.qualityEnum()
+                        val isSelected = qEnum == selectedQuality
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedQuality = qEnum },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Hd,
+                                    contentDescription = null,
+                                    tint = if (isSelected) ObsidianBlack else CinemaGold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = "${qEnum.resolutionTag} (~${variant.estimatedSizeMb} Mo)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = ObsidianCard,
+                                labelColor = TextPrimary,
+                                selectedContainerColor = CinemaGold,
+                                selectedLabelColor = ObsidianBlack
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = OutlineSubtle,
+                                selectedBorderColor = CinemaGold
+                            ),
+                            modifier = Modifier.testTag("detail_quality_${qEnum.resolutionTag}")
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(14.dp))
 
                 // Primary Play CTA
@@ -285,40 +367,61 @@ fun MediaDetailScreen(
                 val resumeDownloaded = firstDl?.status == DownloadStatus.COMPLETED.name
                 val hasPartialProgress = watchProgress != null && watchProgress.progressFraction in 0.02f..0.95f
 
-                Button(
-                    onClick = {
-                        if (hasSubscriptionAccess || resumeDownloaded) {
-                            onPlayEpisode(resumeEpisode)
-                        } else {
-                            showUpgradeDialog = true
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasSubscriptionAccess || resumeDownloaded) CrimsonPrimary else CinemaGold,
-                        contentColor = if (hasSubscriptionAccess || resumeDownloaded) TextPrimary else ObsidianBlack
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("detail_play_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = if (hasSubscriptionAccess || resumeDownloaded) Icons.Filled.PlayArrow else Icons.Filled.Lock,
-                        contentDescription = null
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = when {
-                            resumeDownloaded && hasPartialProgress -> "Reprendre Hors-Ligne"
-                            resumeDownloaded -> "Regarder Hors-Ligne"
-                            hasSubscriptionAccess && hasPartialProgress -> if (episodes.size > 1) "Reprendre Ep. ${resumeEpisode.number}" else "Reprendre la lecture"
-                            hasSubscriptionAccess -> if (episodes.size > 1) "Lire l'Épisode 1" else "Regarder maintenant"
-                            else -> "Débloquer avec ${media.requiredPlanEnum().title}"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Button(
+                        onClick = { onPlayEpisode(resumeEpisode, selectedQuality) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CrimsonPrimary,
+                            contentColor = TextPrimary
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .testTag("detail_play_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                resumeDownloaded && hasPartialProgress -> "Reprendre Hors-Ligne"
+                                resumeDownloaded -> "Regarder Hors-Ligne"
+                                hasPartialProgress -> if (allEpisodes.size > 1) {
+                                    "Reprendre Ep. ${resumeEpisode.number} (${selectedQuality.resolutionTag})"
+                                } else {
+                                    "Reprendre (${selectedQuality.resolutionTag})"
+                                }
+                                else -> if (allEpisodes.size > 1) {
+                                    "Lire Ep. 1 (${selectedQuality.resolutionTag})"
+                                } else {
+                                    "Regarder (${selectedQuality.resolutionTag})"
+                                }
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (!resumeDownloaded) {
+                        OutlinedButton(
+                            onClick = {
+                                pendingQualityPicker = resumeEpisode to QualityPickerPurpose.PLAY_ONLINE
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CinemaGold.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .testTag("detail_choose_play_quality")
+                        ) {
+                            Icon(Icons.Filled.Hd, contentDescription = "Choisir la qualité", tint = CinemaGold)
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -343,15 +446,13 @@ fun MediaDetailScreen(
                         }
                     }
 
-                    if (episodes.size == 1) {
+                    if (allEpisodes.size == 1) {
                         OutlinedButton(
                             onClick = {
-                                if (!hasSubscriptionAccess) {
-                                    showUpgradeDialog = true
-                                } else if (resumeDownloaded && firstDl != null) {
+                                if (resumeDownloaded && firstDl != null) {
                                     onDeleteDownload(firstDl.downloadKey)
                                 } else {
-                                    onDownloadEpisode(resumeEpisode)
+                                    pendingQualityPicker = resumeEpisode to QualityPickerPurpose.DOWNLOAD_OFFLINE
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -372,7 +473,7 @@ fun MediaDetailScreen(
                                 text = when {
                                     firstDl?.status == DownloadStatus.DOWNLOADING.name -> "${firstDl.progressPercent}%"
                                     resumeDownloaded -> "Hors-ligne"
-                                    else -> "Télécharger"
+                                    else -> "${selectedVariant.estimatedSizeMb} Mo"
                                 },
                                 color = if (resumeDownloaded) EmeraldOffline else TextPrimary,
                                 maxLines = 1
@@ -419,6 +520,21 @@ fun MediaDetailScreen(
                     }
                 }
 
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { onStartWatchParty(resumeEpisode) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CinemaGold.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("detail_watch_party_button")
+                ) {
+                    Icon(Icons.Filled.Groups, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Regarder ensemble (Watch Party)", color = CinemaGold, fontWeight = FontWeight.SemiBold)
+                }
+
                 if (firstDl?.status == DownloadStatus.DOWNLOADING.name) {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
@@ -462,7 +578,7 @@ fun MediaDetailScreen(
             }
         }
 
-        // Manga Chapters (Scans Reader) Section
+        // Manga Chapters (Scans Reader + Offline Chapter Downloads) Section
         if (chapters.isNotEmpty()) {
             item {
                 Spacer(Modifier.height(22.dp))
@@ -485,59 +601,123 @@ fun MediaDetailScreen(
                         color = CinemaGold
                     )
                 }
+                if (savedMangaProgress != null) {
+                    Surface(
+                        color = CinemaGold.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 4.dp)
+                            .border(1.dp, CinemaGold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable { onOpenMangaChapter(savedMangaProgress.first) }
+                            .testTag("manga_resume_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Reprendre Ch. ${savedMangaProgress.first} • Page ${savedMangaProgress.second + 1}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CinemaGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("Ouvrir →", color = TextPrimary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
 
             items(chapters, key = { "chap_${it.number}" }) { chap ->
+                val chapKey = "manga:${media.id}:${chap.number}"
+                val chapDl = downloads.firstOrNull { it.downloadKey == chapKey }
+                val isChapDone = chapDl?.status == DownloadStatus.COMPLETED.name
+                val isChapBusy = chapDl?.status == DownloadStatus.DOWNLOADING.name
                 Surface(
                     color = ObsidianCard,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 5.dp)
-                        .border(1.dp, CinemaGold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .clickable {
-                            if (hasSubscriptionAccess) onOpenMangaChapter(chap.number)
-                            else showUpgradeDialog = true
-                        }
+                        .border(
+                            1.dp,
+                            if (isChapDone) EmeraldOffline.copy(alpha = 0.55f) else CinemaGold.copy(alpha = 0.35f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onOpenMangaChapter(chap.number) }
                         .testTag("open_manga_chapter_${chap.number}")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Surface(
-                                color = CinemaGold.copy(alpha = 0.18f),
-                                shape = CircleShape,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                        contentDescription = null,
-                                        tint = CinemaGold
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    color = if (isChapDone) EmeraldOffline.copy(alpha = 0.18f) else CinemaGold.copy(alpha = 0.18f),
+                                    shape = CircleShape,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                            contentDescription = null,
+                                            tint = if (isChapDone) EmeraldOffline else CinemaGold
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(chap.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        text = if (isChapDone) {
+                                            "${chap.pages.size} planches • Hors-ligne (${chapDl?.sizeMbLabel})"
+                                        } else {
+                                            "${chap.pages.size} planches • Webtoon / Page à page"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isChapDone) EmeraldOffline else TextSecondary
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(chap.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text(
-                                    text = "${chap.pages.size} planches • Lecture Webtoon / Page à page",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        if (isChapDone && chapDl != null) {
+                                            onDeleteDownload(chapDl.downloadKey)
+                                        } else if (!isChapBusy) {
+                                            onDownloadMangaChapter(chap)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("download_manga_chapter_${chap.number}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isChapDone) Icons.Filled.Delete else Icons.Filled.CloudDownload,
+                                        contentDescription = if (isChapDone) "Supprimer chapitre" else "Télécharger chapitre",
+                                        tint = if (isChapDone) EmeraldOffline else CinemaGold
+                                    )
+                                }
+                                Text("Lire", color = CinemaGold, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("Lire", color = CinemaGold, fontWeight = FontWeight.Bold)
+                        if (isChapBusy && chapDl != null) {
+                            Spacer(Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { chapDl.progressPercent / 100f },
+                                color = EmeraldOffline,
+                                trackColor = ObsidianElevated,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Episodes List (Series / Animé) with Batch Download CTA
-        if (episodes.size > 1) {
+        // Seasons & Episodes List (Series / Animé)
+        if (allEpisodes.size > 1) {
             item {
                 Spacer(Modifier.height(22.dp))
                 Row(
@@ -548,23 +728,23 @@ fun MediaDetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Épisodes (${episodes.size})",
+                        text = if (seasons.size > 1) "Saison $selectedSeason (${seasonEpisodes.size} ép.)"
+                        else "Épisodes (${seasonEpisodes.size})",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Surface(
-                        color = if (allEpisodesDownloaded) EmeraldOffline.copy(alpha = 0.16f) else CinemaGold.copy(alpha = 0.18f),
+                        color = if (allSeasonDownloaded) EmeraldOffline.copy(alpha = 0.16f) else CinemaGold.copy(alpha = 0.18f),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .border(
                                 1.dp,
-                                if (allEpisodesDownloaded) EmeraldOffline.copy(alpha = 0.5f) else CinemaGold.copy(alpha = 0.5f),
+                                if (allSeasonDownloaded) EmeraldOffline.copy(alpha = 0.5f) else CinemaGold.copy(alpha = 0.5f),
                                 RoundedCornerShape(10.dp)
                             )
-                            .clickable(enabled = !allEpisodesDownloaded) {
-                                if (!hasSubscriptionAccess) showUpgradeDialog = true
-                                else onDownloadAllEpisodes()
+                            .clickable(enabled = !allSeasonDownloaded) {
+                                onDownloadSeasonEpisodes(seasonEpisodes, selectedQuality)
                             }
                             .testTag("detail_download_all_button")
                     ) {
@@ -573,27 +753,59 @@ fun MediaDetailScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(
-                                imageVector = if (allEpisodesDownloaded) Icons.Filled.CloudDone else Icons.Filled.CloudDownload,
+                                imageVector = if (allSeasonDownloaded) Icons.Filled.CloudDone else Icons.Filled.CloudDownload,
                                 contentDescription = null,
-                                tint = if (allEpisodesDownloaded) EmeraldOffline else CinemaGold,
+                                tint = if (allSeasonDownloaded) EmeraldOffline else CinemaGold,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (allEpisodesDownloaded) "Tout hors-ligne" else "Tout télécharger",
+                                text = if (allSeasonDownloaded) "Tout hors-ligne" else "Tout (${selectedQuality.resolutionTag})",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (allEpisodesDownloaded) EmeraldOffline else CinemaGold,
+                                color = if (allSeasonDownloaded) EmeraldOffline else CinemaGold,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (seasons.size > 1) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(seasons) { seasonNum ->
+                            val isSelected = selectedSeason == seasonNum
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedSeason = seasonNum },
+                                label = {
+                                    Text(
+                                        text = "Saison $seasonNum",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = ObsidianCard,
+                                    labelColor = TextSecondary,
+                                    selectedContainerColor = CrimsonPrimary,
+                                    selectedLabelColor = TextPrimary
+                                ),
+                                modifier = Modifier.testTag("season_chip_$seasonNum")
                             )
                         }
                     }
                 }
             }
 
-            items(episodes, key = { it.number }) { ep ->
+            items(seasonEpisodes, key = { "s${it.seasonNumber}_e${it.number}" }) { ep ->
                 val dl = downloadsMap[ep.number]
                 val isCompleted = dl?.status == DownloadStatus.COMPLETED.name
                 val isDownloading = dl?.status == DownloadStatus.DOWNLOADING.name
+                val epVariant = remember(media, ep, selectedQuality) {
+                    val list = media.variantsFor(ep)
+                    list.firstOrNull { it.qualityEnum() == selectedQuality } ?: list.first()
+                }
 
                 Surface(
                     color = ObsidianCard,
@@ -602,10 +814,7 @@ fun MediaDetailScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 5.dp)
                         .border(1.dp, OutlineSubtle, RoundedCornerShape(14.dp))
-                        .clickable {
-                            if (hasSubscriptionAccess || isCompleted) onPlayEpisode(ep)
-                            else showUpgradeDialog = true
-                        }
+                        .clickable { onPlayEpisode(ep, selectedQuality) }
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -638,7 +847,11 @@ fun MediaDetailScreen(
                                         color = TextPrimary
                                     )
                                     Text(
-                                        text = "${ep.durationMinutes} min" + if (isCompleted) " • Prêt hors-ligne (${dl?.sizeMbLabel})" else "",
+                                        text = if (isCompleted) {
+                                            "${ep.durationMinutes} min • Hors-ligne (${dl?.sizeMbLabel} • ${dl?.qualityLabel})"
+                                        } else {
+                                            "${ep.durationMinutes} min • ${epVariant.quality} (~${epVariant.estimatedSizeMb} Mo)"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isCompleted) EmeraldOffline else TextSecondary
                                     )
@@ -647,12 +860,10 @@ fun MediaDetailScreen(
 
                             IconButton(
                                 onClick = {
-                                    if (!hasSubscriptionAccess) {
-                                        showUpgradeDialog = true
-                                    } else if (isCompleted && dl != null) {
+                                    if (isCompleted && dl != null) {
                                         onDeleteDownload(dl.downloadKey)
                                     } else if (!isDownloading) {
-                                        onDownloadEpisode(ep)
+                                        pendingQualityPicker = ep to QualityPickerPurpose.DOWNLOAD_OFFLINE
                                     }
                                 }
                             ) {
@@ -700,7 +911,7 @@ fun MediaDetailScreen(
                             Icon(Icons.Filled.Star, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = String.format("%.1f / 5", avgStars),
+                                text = String.format(Locale.FRANCE, "%.1f / 5", avgStars),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = CinemaGold,
                                 fontWeight = FontWeight.Bold
@@ -826,33 +1037,25 @@ fun MediaDetailScreen(
         }
     }
 
-    if (showUpgradeDialog) {
-        AlertDialog(
-            onDismissRequest = { showUpgradeDialog = false },
-            containerColor = ObsidianCard,
-            title = { Text("Abonnement ${media.requiredPlanEnum().title} requis", color = CinemaGold) },
-            text = {
-                Text(
-                    text = "Ce titre fait partie du forfait mensuel ${media.requiredPlanEnum().title} (${media.requiredPlanEnum().priceLabel}). Activez votre abonnement pour regarder et télécharger en illimité.",
-                    color = TextSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showUpgradeDialog = false
-                        onNavigateToSubscription()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
-                ) {
-                    Text("Voir les abonnements")
+    pendingQualityPicker?.let { (episode, purpose) ->
+        val variants = remember(media, episode) { media.variantsFor(episode) }
+        QualitySelectionDialog(
+            title = media.title,
+            subtitle = episode.title,
+            purpose = purpose,
+            variants = variants,
+            selectedQuality = selectedQuality,
+            availableStorageLabel = if (purpose == QualityPickerPurpose.DOWNLOAD_OFFLINE) availableStorageLabel else null,
+            onConfirmVariant = { chosen ->
+                val qEnum = chosen.qualityEnum()
+                selectedQuality = qEnum
+                pendingQualityPicker = null
+                when (purpose) {
+                    QualityPickerPurpose.PLAY_ONLINE -> onPlayEpisode(episode, qEnum)
+                    QualityPickerPurpose.DOWNLOAD_OFFLINE -> onDownloadEpisode(episode, qEnum)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showUpgradeDialog = false }) {
-                    Text("Plus tard", color = TextSecondary)
-                }
-            }
+            onDismiss = { pendingQualityPicker = null }
         )
     }
 }

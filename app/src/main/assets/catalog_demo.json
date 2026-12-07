@@ -1,0 +1,649 @@
+{
+  "catalogVersion": 2,
+  "sourceName": "Faso.cinema Catalogue Officiel",
+  "updatedAt": "2026-12-07T12:00:00Z",
+  "upcomingReleases": [
+    {
+      "id": "up_etalon_fer",
+      "title": "L'Étalon de Fer",
+      "synopsis": "Un ancien champion cycliste de Bobo-Dioulasso prépare le plus grand tour d'Afrique de l'Ouest contre vents et machinations.",
+      "section": "FILMS",
+      "category": "Drame",
+      "releaseDateLabel": "dans 3 jours",
+      "studioName": "Ciné Faso Studios",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/WeAreGoingOnBullrun.jpg",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+    },
+    {
+      "id": "up_eclipse_ouaga",
+      "title": "Éclipse sur Koulouba",
+      "synopsis": "Série d'espionnage haletante : quand les archives secrètes du ministère disparaissent pendant une panne générale.",
+      "section": "SERIES",
+      "category": "Thriller",
+      "releaseDateLabel": "le 14 Décembre",
+      "studioName": "Sya Pictures",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+    },
+    {
+      "id": "up_ronin_sahel",
+      "title": "Kaze : Le Ronin du Sahel",
+      "synopsis": "Nouvel animé & manga explosif mêlant arts martiaux anciens et pouvoirs solaires au sommet des falaises de Sindou.",
+      "section": "MANGA",
+      "category": "Shonen",
+      "releaseDateLabel": "le 20 Décembre",
+      "studioName": "Sahel Animé",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+    },
+    {
+      "id": "up_minuit_gare",
+      "title": "Dernier Train de Minuit",
+      "synopsis": "Un huis clos d'horreur surnaturelle à bord du train reliant Ouagadougou à Abidjan par nuit de tempête.",
+      "section": "FILMS",
+      "category": "Horreur",
+      "releaseDateLabel": "le 28 Décembre",
+      "studioName": "Studio Minuit",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4"
+    }
+  ],
+  "items": [
+    {
+      "id": "film_les_larmes_acier",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Les Larmes d'Acier",
+      "synopsis": "Dans un futur néo-industriel, une équipe de chercheurs et d'anciens combattants tente de désamorcer une rébellion cybernétique au cœur de la citadelle.",
+      "section": "FILMS",
+      "category": "Science-Fiction",
+      "genres": ["Science-Fiction", "Action", "Drame"],
+      "releaseYear": 2026,
+      "durationMinutes": 12,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "rating": 9.2,
+      "viewsCount": 18420,
+      "downloadsCount": 4120,
+      "featured": true,
+      "collectionTag": "Science-Fiction & Cyber",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 48, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 108, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 185, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_sintel_dragon",
+      "creatorId": "studio_burkina_anim",
+      "creatorName": "Sahel Cinéma",
+      "title": "Sintel : La Quête du Dragon",
+      "synopsis": "Une jeune guerrière parcourt des contrées enneigées et hostiles à la recherche de son compagnon ailé disparu, affrontant gardiens anciens et illusions.",
+      "section": "FILMS",
+      "category": "Action",
+      "genres": ["Action", "Fantaisie", "Drame"],
+      "releaseYear": 2025,
+      "durationMinutes": 15,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      "rating": 9.4,
+      "viewsCount": 24100,
+      "downloadsCount": 6310,
+      "featured": true,
+      "collectionTag": "Sagas Épiques",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 52, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 118, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 215, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_nuit_bobo",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Nuit Blanche à Ouaga",
+      "synopsis": "Une comédie électrique où trois amis musiciens doivent retrouver leur guitare fétiche avant le concert d'ouverture du festival panafricain.",
+      "section": "FILMS",
+      "category": "Comédie",
+      "genres": ["Comédie", "Aventure"],
+      "releaseYear": 2026,
+      "durationMinutes": 98,
+      "maturityRating": "TP",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+      "rating": 8.6,
+      "viewsCount": 14900,
+      "downloadsCount": 2900,
+      "featured": false,
+      "collectionTag": "Pépites du Faso",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 14, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 28, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 54, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_ombres_sombre",
+      "creatorId": "studio_koudougou",
+      "creatorName": "Studio Minuit",
+      "title": "Les Ombres du Tambour",
+      "synopsis": "Lorsque le vieux cinéma abandonné du quartier rouvre mystérieusement ses portes à minuit, chaque projection réveille un secret enfoui depuis trente ans.",
+      "section": "FILMS",
+      "category": "Horreur",
+      "genres": ["Horreur", "Thriller"],
+      "releaseYear": 2026,
+      "durationMinutes": 104,
+      "maturityRating": "+16",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+      "rating": 8.8,
+      "viewsCount": 11300,
+      "downloadsCount": 3450,
+      "featured": false,
+      "collectionTag": "Soirée Frissons",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4", "estimatedSizeMb": 18, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4", "estimatedSizeMb": 36, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4", "estimatedSizeMb": 68, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_horizon_sahel",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Horizon du Sahel",
+      "synopsis": "Le parcours poignant d'une jeune réalisatrice burkinabè déterminée à restaurer les pellicules oubliées de son grand-père.",
+      "section": "FILMS",
+      "category": "Drame",
+      "genres": ["Drame", "Documentaire"],
+      "releaseYear": 2025,
+      "durationMinutes": 116,
+      "maturityRating": "TP",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoy.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoy.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+      "rating": 9.0,
+      "viewsCount": 9840,
+      "downloadsCount": 2110,
+      "featured": false,
+      "collectionTag": "Pépites du Faso",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 15, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 32, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 64, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_route_poussiere",
+      "creatorId": "studio_bobodioulasso",
+      "creatorName": "Sya Pictures",
+      "title": "La Route de Latérite",
+      "synopsis": "Course contre la montre à travers la savane et les pistes rouges pour livrer un convoi médical vital avant la saison des pluies.",
+      "section": "FILMS",
+      "category": "Thriller",
+      "genres": ["Thriller", "Action"],
+      "releaseYear": 2026,
+      "durationMinutes": 95,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/SubaruOutbackOnStreetAndDirt.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/SubaruOutbackOnStreetAndDirt.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      "rating": 8.4,
+      "viewsCount": 7420,
+      "downloadsCount": 1850,
+      "featured": false,
+      "collectionTag": "Soirée Frissons",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4", "estimatedSizeMb": 44, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4", "estimatedSizeMb": 96, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4", "estimatedSizeMb": 162, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "film_memoires_fespaco",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Mémoires d'Écran d'Or",
+      "synopsis": "Documentaire immersif dans les coulisses des grands plateaux africains, des artisans de la lumière aux nouveaux cinéastes indépendants.",
+      "section": "FILMS",
+      "category": "Documentaire",
+      "genres": ["Documentaire", "Drame"],
+      "releaseYear": 2026,
+      "durationMinutes": 78,
+      "maturityRating": "TP",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/WeAreGoingOnBullrun.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/WeAreGoingOnBullrun.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+      "rating": 8.9,
+      "viewsCount": 6120,
+      "downloadsCount": 1230,
+      "featured": false,
+      "collectionTag": "Pépites du Faso",
+      "variants": [
+        { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4", "estimatedSizeMb": 38, "format": "MP4" },
+        { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4", "estimatedSizeMb": 82, "format": "MP4" },
+        { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4", "estimatedSizeMb": 148, "format": "MP4" }
+      ]
+    },
+    {
+      "id": "serie_brigade_ouaga",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Brigade Kadiogo",
+      "synopsis": "Une unité d'élite enquête sur un réseau de cyber-braquages financiers entre Ouagadougou, Abidjan et Dakar.",
+      "section": "SERIES",
+      "category": "Policier",
+      "genres": ["Policier", "Thriller", "Action"],
+      "releaseYear": 2026,
+      "durationMinutes": 48,
+      "maturityRating": "+16",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "rating": 9.1,
+      "viewsCount": 31200,
+      "downloadsCount": 8750,
+      "featured": true,
+      "collectionTag": "Pépites du Faso",
+      "seasons": [
+        {
+          "seasonNumber": 1,
+          "title": "Saison 1 : Origines",
+          "episodes": [
+            {
+              "number": 1,
+              "seasonNumber": 1,
+              "title": "Épisode 1 : Signal Crypté",
+              "durationMinutes": 46,
+              "introStartSec": 3,
+              "introEndSec": 18,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "estimatedSizeMb": 16, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "estimatedSizeMb": 34, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "estimatedSizeMb": 68, "format": "MP4" }
+              ]
+            },
+            {
+              "number": 2,
+              "seasonNumber": 1,
+              "title": "Épisode 2 : L'Ombre du Marché",
+              "durationMinutes": 48,
+              "introStartSec": 3,
+              "introEndSec": 18,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 18, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 38, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 74, "format": "MP4" }
+              ]
+            },
+            {
+              "number": 3,
+              "seasonNumber": 1,
+              "title": "Épisode 3 : Point de Rupture",
+              "durationMinutes": 51,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 48, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 108, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "estimatedSizeMb": 185, "format": "MP4" }
+              ]
+            }
+          ]
+        },
+        {
+          "seasonNumber": 2,
+          "title": "Saison 2 : Haute Tension",
+          "episodes": [
+            {
+              "number": 4,
+              "seasonNumber": 2,
+              "title": "Épisode 1 : Nouvel Adversaire",
+              "durationMinutes": 50,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 15, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 32, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4", "estimatedSizeMb": 64, "format": "MP4" }
+              ]
+            },
+            {
+              "number": 5,
+              "seasonNumber": 2,
+              "title": "Épisode 2 : Protocole Ouaga",
+              "durationMinutes": 54,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 16, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 34, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4", "estimatedSizeMb": 69, "format": "MP4" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serie_royaume_savane",
+      "creatorId": "studio_bobodioulasso",
+      "creatorName": "Sya Pictures",
+      "title": "Les Héritiers du Royaume",
+      "synopsis": "Fresque historique et dramatique autour d'une dynastie légendaire confrontée aux alliances secrètes et aux ambitions de pouvoir.",
+      "section": "SERIES",
+      "category": "Historique",
+      "genres": ["Historique", "Drame"],
+      "releaseYear": 2025,
+      "durationMinutes": 52,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      "rating": 9.3,
+      "viewsCount": 19400,
+      "downloadsCount": 5210,
+      "featured": false,
+      "collectionTag": "Sagas Épiques",
+      "seasons": [
+        {
+          "seasonNumber": 1,
+          "title": "Saison 1 : Le Serment",
+          "episodes": [
+            {
+              "number": 1,
+              "seasonNumber": 1,
+              "title": "Épisode 1 : Le Serment d'Or",
+              "durationMinutes": 52,
+              "introStartSec": 3,
+              "introEndSec": 18,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 22, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 48, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "estimatedSizeMb": 95, "format": "MP4" }
+              ]
+            },
+            {
+              "number": 2,
+              "seasonNumber": 1,
+              "title": "Épisode 2 : La Cour des Anciens",
+              "durationMinutes": 49,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+              "variants": [
+                { "quality": "480p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 52, "format": "MP4" },
+                { "quality": "720p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 118, "format": "MP4" },
+                { "quality": "1080p", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "estimatedSizeMb": 215, "format": "MP4" }
+              ]
+            },
+            {
+              "number": 3,
+              "seasonNumber": 1,
+              "title": "Épisode 3 : L'Éclipse",
+              "durationMinutes": 55,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+            }
+          ]
+        },
+        {
+          "seasonNumber": 2,
+          "title": "Saison 2 : La Couronne",
+          "episodes": [
+            {
+              "number": 4,
+              "seasonNumber": 2,
+              "title": "Épisode 1 : Les Alliances",
+              "durationMinutes": 53,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+            },
+            {
+              "number": 5,
+              "seasonNumber": 2,
+              "title": "Épisode 2 : Le Couronnement",
+              "durationMinutes": 58,
+              "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serie_maquis_folie",
+      "creatorId": "studio_ouaga_official",
+      "creatorName": "Ciné Faso Studios",
+      "title": "Le Grand Maquis",
+      "synopsis": "Série comique quotidienne : dans le maquis le plus populaire de la ville, clients extravagants et gérante intrépide enchaînent les quiproquos.",
+      "section": "SERIES",
+      "category": "Comédie",
+      "genres": ["Comédie", "Drame"],
+      "releaseYear": 2026,
+      "durationMinutes": 28,
+      "maturityRating": "TP",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+      "rating": 8.7,
+      "viewsCount": 27800,
+      "downloadsCount": 7400,
+      "featured": false,
+      "collectionTag": "Pépites du Faso",
+      "episodes": [
+        { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : Brochettes VIP", "durationMinutes": 26, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" },
+        { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : Le Mariage Surprise", "durationMinutes": 28, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4" },
+        { "number": 3, "seasonNumber": 1, "title": "Épisode 3 : Panne de Son", "durationMinutes": 27, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4" }
+      ]
+    },
+    {
+      "id": "serie_machine_reves",
+      "creatorId": "studio_koudougou",
+      "creatorName": "Studio Minuit",
+      "title": "La Machine des Songes",
+      "synopsis": "Deux ingénieurs découvrent une tour mécanique abandonnée capable d'enregistrer les cauchemars collectifs d'une métropole.",
+      "section": "SERIES",
+      "category": "Fantastique",
+      "genres": ["Fantastique", "Science-Fiction", "Thriller"],
+      "releaseYear": 2026,
+      "durationMinutes": 42,
+      "maturityRating": "+16",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+      "rating": 9.0,
+      "viewsCount": 12300,
+      "downloadsCount": 3980,
+      "featured": false,
+      "collectionTag": "Science-Fiction & Cyber",
+      "episodes": [
+        { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : Rouages", "durationMinutes": 42, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4" },
+        { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : Fréquence Zéro", "durationMinutes": 44, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4" }
+      ]
+    },
+    {
+      "id": "manga_lame_soleil",
+      "creatorId": "studio_burkina_anim",
+      "creatorName": "Sahel Animé",
+      "title": "Kiba : La Lame du Soleil",
+      "synopsis": "Un jeune forgeron doté d'une énergie ancestrale intègre l'académie des Chasseurs d'Éclipse pour protéger les cités flottantes.",
+      "section": "MANGA",
+      "category": "Shonen",
+      "genres": ["Shonen", "Action", "Fantaisie"],
+      "releaseYear": 2026,
+      "durationMinutes": 24,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "rating": 9.5,
+      "viewsCount": 42500,
+      "downloadsCount": 11900,
+      "featured": true,
+      "collectionTag": "Top Shonen & Animé",
+      "seasons": [
+        {
+          "seasonNumber": 1,
+          "title": "Arc 1 : L'Académie",
+          "episodes": [
+            { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : L'Éveil de la Braise", "durationMinutes": 24, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4" },
+            { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : Le Tournoi d'Obsidienne", "durationMinutes": 24, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
+            { "number": 3, "seasonNumber": 1, "title": "Épisode 3 : Serment de Fer", "durationMinutes": 25, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4" }
+          ]
+        },
+        {
+          "seasonNumber": 2,
+          "title": "Arc 2 : Cités Flottantes",
+          "episodes": [
+            { "number": 4, "seasonNumber": 2, "title": "Épisode 1 : Les Ailes Solaires", "durationMinutes": 25, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4" }
+          ]
+        }
+      ],
+      "mangaChapters": [
+        {
+          "number": 1,
+          "title": "Chapitre 1 : La Forge Éternelle",
+          "pages": [
+            { "pageNumber": 1, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg", "caption": "« Ce métal ne pliera jamais devant l'ombre ! »", "sceneTitle": "Planche 1 • L'atelier des cimes" },
+            { "pageNumber": 2, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg", "caption": "Une étincelle dorée déchire la nuit au-dessus de la citadelle.", "sceneTitle": "Planche 2 • L'éveil du sceau" },
+            { "pageNumber": 3, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg", "caption": "Les gardiens d'Éclipse descendent des nuages en formation de combat.", "sceneTitle": "Planche 3 • L'assaut" },
+            { "pageNumber": 4, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg", "caption": "Kiba saisit la Lame du Soleil pour la première fois.", "sceneTitle": "Planche 4 • Le serment" }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Chapitre 2 : L'Épreuve d'Obsidienne",
+          "pages": [
+            { "pageNumber": 1, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg", "caption": "Dans l'arène suspendue, chaque pas fait vibrer le cristal.", "sceneTitle": "Planche 1 • Face à face" },
+            { "pageNumber": 2, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg", "caption": "« Montre-moi la vraie flamme de ton clan, jeune forgeron ! »", "sceneTitle": "Planche 2 • Choc des lames" },
+            { "pageNumber": 3, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg", "caption": "Une technique secrète surgit dans un tourbillon de braises.", "sceneTitle": "Planche 3 • Technique ultime" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manga_protocole_neon",
+      "creatorId": "studio_burkina_anim",
+      "creatorName": "Sahel Animé",
+      "title": "Protocole Néon 2099",
+      "synopsis": "Dans une mégapole cybernétique pluvieuse, un détective androïde enquête sur des mémoires piratées à haute tension.",
+      "section": "MANGA",
+      "category": "Seinen",
+      "genres": ["Seinen", "Sci-Fi", "Thriller"],
+      "releaseYear": 2026,
+      "durationMinutes": 26,
+      "maturityRating": "+16",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+      "rating": 9.2,
+      "viewsCount": 29400,
+      "downloadsCount": 8200,
+      "featured": false,
+      "collectionTag": "Science-Fiction & Cyber",
+      "episodes": [
+        { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : Cortex Brisé", "durationMinutes": 26, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4" },
+        { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : Fantôme sur le Réseau", "durationMinutes": 25, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4" }
+      ],
+      "mangaChapters": [
+        {
+          "number": 1,
+          "title": "Chapitre 1 : Pluie de Données",
+          "pages": [
+            { "pageNumber": 1, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg", "caption": "Secteur 9 — 02h41. Les néons reflètent les souvenirs effacés.", "sceneTitle": "Planche 1 • District Cyber" },
+            { "pageNumber": 2, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg", "caption": "« Quelqu'un a réécrit la mémoire du gouverneur. »", "sceneTitle": "Planche 2 • Intrusion" },
+            { "pageNumber": 3, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg", "caption": "Course-poursuite sur les passerelles magnétiques.", "sceneTitle": "Planche 3 • Traque nocturne" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manga_monde_autre",
+      "creatorId": "studio_koudougou",
+      "creatorName": "Studio Minuit",
+      "title": "Chroniques d'Aethelgard",
+      "synopsis": "Téléporté dans un monde de grimoires et de dragons mécaniques, un étudiant en cinéma utilise ses connaissances pour bâtir une guilde imbattable.",
+      "section": "MANGA",
+      "category": "Isekai",
+      "genres": ["Isekai", "Fantaisie", "Aventure"],
+      "releaseYear": 2025,
+      "durationMinutes": 24,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+      "rating": 8.9,
+      "viewsCount": 21700,
+      "downloadsCount": 6100,
+      "featured": false,
+      "collectionTag": "Top Shonen & Animé",
+      "episodes": [
+        { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : Nouveau Chapitre", "durationMinutes": 24, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" },
+        { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : La Guilde Écarlate", "durationMinutes": 24, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4" }
+      ],
+      "mangaChapters": [
+        {
+          "number": 1,
+          "title": "Chapitre 1 : Portail d'Or",
+          "pages": [
+            { "pageNumber": 1, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg", "caption": "Un projecteur ancien s'illumine et ouvre une faille dimensionnelle.", "sceneTitle": "Planche 1 • Le passage" },
+            { "pageNumber": 2, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg", "caption": "La cité d'Aethelgard se dévoile sous deux soleils.", "sceneTitle": "Planche 2 • Nouveau monde" },
+            { "pageNumber": 3, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg", "caption": "Première quête acceptée à la taverne des aventuriers !", "sceneTitle": "Planche 3 • La Guilde" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manga_gardien_ombres",
+      "creatorId": "studio_burkina_anim",
+      "creatorName": "Sahel Animé",
+      "title": "Shinobi du Crépuscule",
+      "synopsis": "Dernier héritier d'un clan oublié, Kenji doit maîtriser les cinq sceaux élémentaires avant la lune rouge.",
+      "section": "MANGA",
+      "category": "Action",
+      "genres": ["Action", "Shonen", "Fantaisie"],
+      "releaseYear": 2026,
+      "durationMinutes": 24,
+      "maturityRating": "+12",
+      "posterUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+      "backdropUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+      "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+      "trailerUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+      "rating": 9.1,
+      "viewsCount": 18600,
+      "downloadsCount": 5400,
+      "featured": false,
+      "collectionTag": "Top Shonen & Animé",
+      "episodes": [
+        { "number": 1, "seasonNumber": 1, "title": "Épisode 1 : Le Premier Sceau", "durationMinutes": 24, "introStartSec": 3, "introEndSec": 18, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4" },
+        { "number": 2, "seasonNumber": 1, "title": "Épisode 2 : Duel sous la Pluie", "durationMinutes": 24, "videoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4" }
+      ],
+      "mangaChapters": [
+        {
+          "number": 1,
+          "title": "Chapitre 1 : Lune Pourpre",
+          "pages": [
+            { "pageNumber": 1, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg", "caption": "Sous la lune rouge, les anciens parchemins s'enflamment.", "sceneTitle": "Planche 1 • L'héritage" },
+            { "pageNumber": 2, "imageUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg", "caption": "Kenji invoque le premier sceau élémentaire.", "sceneTitle": "Planche 2 • Maîtrise" }
+          ]
+        }
+      ]
+    }
+  ]
+}

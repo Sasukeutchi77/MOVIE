@@ -3,12 +3,12 @@ package com.example.data.local
 import com.example.data.model.AccountRole
 import com.example.data.model.CatalogMedia
 import com.example.data.model.DownloadQuality
+import com.example.data.model.MangaChapter
 import com.example.data.model.MediaEpisode
 import com.example.data.model.MediaReview
-import com.example.data.model.PaymentMethod
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UpcomingRelease
 import com.example.data.model.UserAccount
+import com.example.data.model.VideoVariant
 import com.example.data.model.ViewerProfile
 import com.example.data.model.WatchHistoryEntry
 import com.example.data.model.WatchlistEntry
@@ -22,9 +22,13 @@ import java.util.UUID
 @Serializable
 private data class LocalEpisodeDto(
     val number: Int,
+    val seasonNumber: Int = 1,
     val title: String,
     val durationMinutes: Int,
-    val videoUrl: String
+    val videoUrl: String,
+    val variants: List<VideoVariant> = emptyList(),
+    val introStartSec: Int = 0,
+    val introEndSec: Int = 0
 )
 
 class FasoCinemaLocalRepository(
@@ -40,14 +44,10 @@ class FasoCinemaLocalRepository(
                     id = it.userId,
                     userId = it.userId,
                     displayName = it.displayName,
-                    email = "Espace local Faso.cinema",
+                    email = "Espace gratuit Faso.cinema",
                     accountRole = it.accountRole,
                     cinemaName = it.cinemaName,
-                    subscriptionPlan = it.subscriptionPlan,
-                    subscriptionStatus = it.subscriptionStatus,
-                    paymentMethod = it.paymentMethod,
                     favoriteGenres = it.favoriteGenresCsv.split(",").map { g -> g.trim() }.filter { g -> g.isNotEmpty() },
-                    subscriptionRenewsAtMillis = it.subscriptionRenewsAtMillis,
                     downloadQuality = it.downloadQuality,
                     wifiOnlyDownloads = it.wifiOnlyDownloads
                 )
@@ -63,9 +63,9 @@ class FasoCinemaLocalRepository(
                     displayName = "Cinéphile Faso",
                     accountRole = AccountRole.NORMAL.name,
                     cinemaName = "Ciné Faso",
-                    subscriptionPlan = SubscriptionPlan.FREE.name,
+                    subscriptionPlan = "FREE",
                     subscriptionStatus = "ACTIVE",
-                    paymentMethod = PaymentMethod.NONE.name,
+                    paymentMethod = "NONE",
                     favoriteGenresCsv = "Drame,Action,Shonen",
                     subscriptionRenewsAtMillis = 0L,
                     downloadQuality = DownloadQuality.STANDARD.name,
@@ -107,19 +107,6 @@ class FasoCinemaLocalRepository(
             current.copy(
                 accountRole = role.name,
                 cinemaName = cinemaName.trim().ifBlank { current.cinemaName }.take(80)
-            )
-        )
-    }
-
-    suspend fun updateSubscription(plan: SubscriptionPlan, paymentMethod: PaymentMethod) {
-        val current = dao.getUser(localUid) ?: return
-        val nextMonth = System.currentTimeMillis() + 30L * 24L * 3600L * 1000L
-        dao.upsertUser(
-            current.copy(
-                subscriptionPlan = plan.name,
-                subscriptionStatus = "ACTIVE",
-                paymentMethod = paymentMethod.name,
-                subscriptionRenewsAtMillis = nextMonth
             )
         )
     }
@@ -245,8 +232,22 @@ class FasoCinemaLocalRepository(
             list.map { entity ->
                 val episodes = try {
                     json.decodeFromString<List<LocalEpisodeDto>>(entity.episodesJson).map { ep ->
-                        MediaEpisode(ep.number, ep.title, ep.durationMinutes, ep.videoUrl).toMap()
+                        MediaEpisode(
+                            number = ep.number,
+                            seasonNumber = ep.seasonNumber,
+                            title = ep.title,
+                            durationMinutes = ep.durationMinutes,
+                            videoUrl = ep.videoUrl,
+                            variants = ep.variants,
+                            introStartSec = ep.introStartSec,
+                            introEndSec = ep.introEndSec
+                        ).toMap()
                     }
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val chapters = try {
+                    json.decodeFromString<List<MangaChapter>>(entity.mangaChaptersJson)
                 } catch (_: Exception) {
                     emptyList()
                 }
@@ -266,26 +267,43 @@ class FasoCinemaLocalRepository(
                     backdropUrl = entity.backdropUrl,
                     videoUrl = entity.videoUrl,
                     trailerUrl = entity.videoUrl,
-                    requiredPlan = entity.requiredPlan,
                     rating = entity.rating,
                     viewsCount = entity.viewsCount,
                     downloadsCount = entity.downloadsCount,
                     featured = entity.featured,
+                    variants = jsonToVariantsOrEmpty(episodes),
                     episodes = episodes,
-                    bundledOnly = false
+                    mangaChapters = chapters,
+                    bundledOnly = false,
+                    collectionTag = entity.collectionTag
                 )
             }
         }
 
+    private fun jsonToVariantsOrEmpty(episodes: List<Map<String, Any>>): List<VideoVariant> {
+        val first = episodes.firstOrNull() ?: return emptyList()
+        return MediaEpisode.fromMap(first).variants
+    }
+
     suspend fun publishCatalogMedia(media: CatalogMedia): String {
-        val docId = "pub_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+        val docId = media.id.takeIf { it.isNotBlank() }
+            ?: "pub_${UUID.randomUUID().toString().replace("-", "").take(12)}"
         val epDtos = media.parsedEpisodes().map {
-            LocalEpisodeDto(it.number, it.title, it.durationMinutes, it.videoUrl)
+            LocalEpisodeDto(
+                number = it.number,
+                seasonNumber = it.seasonNumber,
+                title = it.title,
+                durationMinutes = it.durationMinutes,
+                videoUrl = it.videoUrl,
+                variants = it.variants.ifEmpty { media.variants },
+                introStartSec = it.introStartSec,
+                introEndSec = it.introEndSec
+            )
         }
         dao.upsertPublishedMedia(
             PublishedMediaEntity(
                 id = docId,
-                creatorId = localUid,
+                creatorId = media.creatorId.ifBlank { localUid },
                 creatorName = media.creatorName.ifBlank { "Studio Faso" }.take(80),
                 title = media.title.trim().take(120),
                 synopsis = media.synopsis.trim().take(1200),
@@ -298,12 +316,14 @@ class FasoCinemaLocalRepository(
                 posterUrl = media.posterUrl.take(500),
                 backdropUrl = media.backdropUrl.take(500),
                 videoUrl = media.videoUrl.trim().take(500),
-                requiredPlan = media.requiredPlanEnum().name,
+                requiredPlan = "FREE",
                 rating = media.rating.coerceIn(0.0, 10.0),
-                viewsCount = 0L,
-                downloadsCount = 0L,
+                viewsCount = media.viewsCount,
+                downloadsCount = media.downloadsCount,
                 featured = media.featured,
-                episodesJson = json.encodeToString(epDtos)
+                episodesJson = json.encodeToString(epDtos),
+                collectionTag = media.collectionTag.take(60),
+                mangaChaptersJson = json.encodeToString(media.mangaChapters)
             )
         )
         return docId

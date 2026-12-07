@@ -21,6 +21,9 @@ interface OfflineDao {
     @Query("DELETE FROM offline_downloads WHERE downloadKey = :downloadKey")
     suspend fun deleteDownload(downloadKey: String)
 
+    @Query("UPDATE offline_downloads SET status = 'PAUSED' WHERE status IN ('DOWNLOADING', 'QUEUED')")
+    suspend fun markInterruptedDownloadsPaused()
+
     // Offline Catalog Cache
     @Query("SELECT * FROM cached_catalog ORDER BY featured DESC, rating DESC")
     fun observeCachedCatalog(): Flow<List<CachedCatalogEntity>>

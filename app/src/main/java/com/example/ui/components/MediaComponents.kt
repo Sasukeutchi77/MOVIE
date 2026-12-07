@@ -61,7 +61,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.CatalogMedia
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.WatchHistoryEntry
 import com.example.ui.theme.CinemaGold
 import com.example.ui.theme.CrimsonPrimary
@@ -73,6 +72,7 @@ import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @Composable
 fun HeroCarousel(
@@ -218,19 +218,17 @@ fun HeroBanner(
                     )
                 }
 
-                if (media.requiredPlanEnum() != SubscriptionPlan.FREE) {
-                    Surface(
-                        color = CinemaGold,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = media.requiredPlanEnum().title.uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ObsidianBlack,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                Surface(
+                    color = EmeraldOffline.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "GRATUIT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldOffline,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
 
                 if (isDownloaded) {
@@ -409,7 +407,7 @@ fun TopRankedMediaCard(
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        text = String.format("%.1f", media.rating),
+                        text = String.format(Locale.FRANCE, "%.1f", media.rating),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
@@ -509,21 +507,7 @@ fun PosterMediaCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (media.requiredPlanEnum() != SubscriptionPlan.FREE) {
-                    Surface(
-                        color = CinemaGold,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.WorkspacePremium,
-                            contentDescription = media.requiredPlanEnum().title,
-                            tint = ObsidianBlack,
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .size(13.dp)
-                        )
-                    }
-                } else if (epCount > 1) {
+                if (epCount > 1) {
                     Surface(
                         color = ObsidianBlack.copy(alpha = 0.78f),
                         shape = RoundedCornerShape(6.dp)
@@ -586,7 +570,7 @@ fun PosterMediaCard(
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        text = String.format("%.1f", media.rating),
+                        text = String.format(Locale.FRANCE, "%.1f", media.rating),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold

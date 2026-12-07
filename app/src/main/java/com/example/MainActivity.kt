@@ -1,9 +1,9 @@
 package com.example
 
 import android.Manifest
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
@@ -62,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.catalog.DynamicCatalogRepository
 import com.example.data.local.DownloadStatus
 import com.example.data.local.FasoCinemaDatabase
 import com.example.data.local.FasoCinemaLocalRepository
@@ -70,11 +72,13 @@ import com.example.data.model.AccountRole
 import com.example.data.model.CatalogMedia
 import com.example.data.model.DownloadQuality
 import com.example.data.model.MediaEpisode
-import com.example.data.model.SubscriptionPlan
+import com.example.data.model.MediaSection
 import com.example.data.model.UiState
 import com.example.data.model.UpcomingRelease
+import com.example.data.remote.FirestoreCloudRepository
 import com.example.notifications.ReminderNotificationHelper
 import com.example.ui.FasoCinemaViewModel
+import com.example.ui.components.WatchPartyLobbyDialog
 import com.example.ui.screens.CinemaStudioScreen
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.HomeScreen
@@ -105,16 +109,22 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class MainTab(
-    val label: String,
+    @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("Accueil", Icons.Filled.Home, Icons.Outlined.Home),
-    EXPLORE("Catalogue", Icons.Filled.Explore, Icons.Outlined.Explore),
-    OFFLINE("Hors-ligne", Icons.Filled.CloudDownload, Icons.Outlined.CloudDownload),
-    STUDIO("Studio", Icons.Filled.MovieCreation, Icons.Outlined.MovieCreation),
-    PROFILE("Profil", Icons.Filled.Person, Icons.Outlined.Person)
+    HOME(R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
+    EXPLORE(R.string.nav_explore, Icons.Filled.Explore, Icons.Outlined.Explore),
+    OFFLINE(R.string.nav_offline, Icons.Filled.CloudDownload, Icons.Outlined.CloudDownload),
+    STUDIO(R.string.nav_studio, Icons.Filled.MovieCreation, Icons.Outlined.MovieCreation),
+    PROFILE(R.string.nav_profile, Icons.Filled.Person, Icons.Outlined.Person)
 }
+
+private data class ActivePlayRequest(
+    val media: CatalogMedia,
+    val episodeNumber: Int,
+    val quality: DownloadQuality
+)
 
 @Composable
 fun FasoCinemaAppShell() {
@@ -128,9 +138,13 @@ fun FasoCinemaAppShell() {
                 val dao = roomDb.offlineDao()
                 val repository = FasoCinemaLocalRepository(dao)
                 val offlineManager = OfflineDownloadManager(app, dao)
+                val dynamicCatalogRepository = DynamicCatalogRepository(app)
+                val cloudRepository = FirestoreCloudRepository(app)
                 FasoCinemaViewModel(
                     repository = repository,
-                    offlineManager = offlineManager
+                    offlineManager = offlineManager,
+                    dynamicCatalogRepository = dynamicCatalogRepository,
+                    cloudRepository = cloudRepository
                 )
             }
         }
@@ -138,35 +152,57 @@ fun FasoCinemaAppShell() {
 
     val userAccountState by viewModel.userAccountState.collectAsStateWithLifecycle()
     val userAccount = (userAccountState as? UiState.Success)?.data
+    val firebaseUser by viewModel.firebaseUser.collectAsStateWithLifecycle()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val isCatalogLoading by viewModel.isCatalogLoading.collectAsStateWithLifecycle()
+    val catalogError by viewModel.catalogError.collectAsStateWithLifecycle()
+    val catalogSourceName by viewModel.catalogSourceName.collectAsStateWithLifecycle()
+    val catalogFeedUrl by viewModel.catalogFeedUrl.collectAsStateWithLifecycle()
+    val upcomingReleases by viewModel.upcomingReleases.collectAsStateWithLifecycle()
     val recommendations by viewModel.recommendations.collectAsStateWithLifecycle()
     val watchHistory by viewModel.watchHistory.collectAsStateWithLifecycle()
     val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+    val availableStorageBytes by viewModel.availableStorageBytes.collectAsStateWithLifecycle()
+    val smartDownloadsEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
+    val deleteWatchedAfterSmartDownload by viewModel.deleteWatchedAfterSmartDownload.collectAsStateWithLifecycle()
+    val activeWatchPartyRoom by viewModel.activeWatchPartyRoom.collectAsStateWithLifecycle()
+    val watchPartyMessages by viewModel.watchPartyMessages.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
     val reminderIds by viewModel.reminderIds.collectAsStateWithLifecycle()
+    val muxAssets by viewModel.muxAssets.collectAsStateWithLifecycle()
+    val isMuxLoading by viewModel.isMuxLoading.collectAsStateWithLifecycle()
+    val muxUploadStage by viewModel.muxUploadStage.collectAsStateWithLifecycle()
+    val muxUploadProgress by viewModel.muxUploadProgress.collectAsStateWithLifecycle()
     val isNetworkConnected by viewModel.isNetworkConnected.collectAsStateWithLifecycle()
     val manualOfflineMode by viewModel.manualOfflineMode.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isActionLoading by viewModel.isActionLoading.collectAsStateWithLifecycle()
 
     val isOfflineActive = manualOfflineMode || !isNetworkConnected
-    val userPlan = userAccount?.planEnum() ?: SubscriptionPlan.FREE
     val downloadQuality = userAccount?.downloadQualityEnum() ?: DownloadQuality.STANDARD
     val wifiOnlyDownloads = userAccount?.wifiOnlyDownloads ?: false
+    val availableStorageLabel = remember(availableStorageBytes) {
+        viewModel.formatStorageSize(availableStorageBytes)
+    }
     val watchlistIds = remember(watchlist) { watchlist.map { it.mediaId }.toSet() }
     val watchlistMedia = remember(catalog, watchlistIds) { catalog.filter { it.id in watchlistIds } }
     val completedDownloadsCount = remember(downloads) {
         downloads.count { it.status == DownloadStatus.COMPLETED.name }
     }
-
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var detailMedia by remember { mutableStateOf<CatalogMedia?>(null) }
-    var playingState by remember { mutableStateOf<Pair<CatalogMedia, Int>?>(null) }
+    var playingState by remember { mutableStateOf<ActivePlayRequest?>(null) }
     var mangaReaderState by remember { mutableStateOf<Pair<CatalogMedia, Int>?>(null) }
+    var showWatchPartyLobby by remember { mutableStateOf(false) }
+    var watchPartyPreselected by remember { mutableStateOf<Pair<CatalogMedia?, Int>>(null to 1) }
     var isInPipMode by remember { mutableStateOf(false) }
+
+    val mangaTitlesStarted = remember(catalog, mangaReaderState, downloads) {
+        catalog.count { it.sectionEnum() == MediaSection.MANGA && viewModel.getSavedMangaProgress(it.id) != null }
+    }
 
     // Track Pending Reminder Notification after POST_NOTIFICATIONS runtime request
     var pendingNotificationRelease by remember { mutableStateOf<UpcomingRelease?>(null) }
@@ -223,11 +259,11 @@ fun FasoCinemaAppShell() {
         }
     }
 
-    // 1. Fullscreen Video Player Screen (supports PiP, Touch Lock, Subtitles/Audio, Resume)
+    // 1. Fullscreen Video Player Screen (supports Mux HLS, 480p/720p/1080p switch, PiP, Touch Lock, Gestures, Auto-Next, Watch Party)
     val activePlay = playingState
     if (activePlay != null) {
         val savedEntry = watchHistory.firstOrNull {
-            it.mediaId == activePlay.first.id && it.episodeNumber.toInt() == activePlay.second
+            it.mediaId == activePlay.media.id && it.episodeNumber.toInt() == activePlay.episodeNumber
         }
         val initialPosSec = if (savedEntry != null && savedEntry.progressFraction in 0.02f..0.95f) {
             savedEntry.progressSeconds
@@ -235,16 +271,28 @@ fun FasoCinemaAppShell() {
             0L
         }
         VideoPlayerScreen(
-            media = activePlay.first,
-            initialEpisodeNumber = activePlay.second,
+            media = activePlay.media,
+            initialEpisodeNumber = activePlay.episodeNumber,
+            initialQuality = activePlay.quality,
             initialPositionSeconds = initialPosSec,
             downloads = downloads,
             isOfflineMode = isOfflineActive,
             isInPipMode = isInPipMode,
-            onProgressUpdate = { epNum, posSec, durSec ->
-                viewModel.recordPlaybackProgress(activePlay.first, epNum, posSec, durSec)
+            watchPartyRoom = activeWatchPartyRoom,
+            currentUserId = firebaseUser?.uid.orEmpty(),
+            watchPartyMessages = watchPartyMessages,
+            onSyncWatchParty = { playing, posMs, epNum ->
+                viewModel.syncWatchPartyPlayback(playing, posMs, epNum)
             },
-            onBack = { playingState = null }
+            onSendWatchPartyMessage = { text -> viewModel.sendWatchPartyMessage(text) },
+            onLeaveWatchParty = { viewModel.leaveOrEndWatchParty() },
+            onProgressUpdate = { epNum, posSec, durSec ->
+                viewModel.recordPlaybackProgress(activePlay.media, epNum, posSec, durSec)
+            },
+            onBack = {
+                if (activeWatchPartyRoom != null) viewModel.leaveOrEndWatchParty()
+                playingState = null
+            }
         )
         return
     }
@@ -252,13 +300,24 @@ fun FasoCinemaAppShell() {
     // 2. Manga Scan / Chapter Reader Screen
     val activeManga = mangaReaderState
     if (activeManga != null) {
+        val initialMangaPage = remember(activeManga.first.id, activeManga.second) {
+            viewModel.getSavedMangaPageForChapter(activeManga.first.id, activeManga.second)
+        }
         val isOfflineReady = downloads.any {
-            it.mediaId == activeManga.first.id && it.status == DownloadStatus.COMPLETED.name
+            it.downloadKey == "manga:${activeManga.first.id}:${activeManga.second}" &&
+                it.status == DownloadStatus.COMPLETED.name
         }
         MangaReaderScreen(
             media = activeManga.first,
             initialChapterNumber = activeManga.second,
+            initialPageIndex = initialMangaPage,
             isOfflineReady = isOfflineReady,
+            resolveLocalPageFile = { chNum, pgNum ->
+                viewModel.getOfflineMangaPageFile(activeManga.first.id, chNum, pgNum)
+            },
+            onPageProgressChanged = { chNum, pgIdx ->
+                viewModel.saveMangaProgress(activeManga.first.id, chNum, pgIdx)
+            },
             onBack = { mangaReaderState = null }
         )
         return
@@ -270,6 +329,9 @@ fun FasoCinemaAppShell() {
         val freshMedia = catalog.firstOrNull { it.id == activeDetail.id } ?: activeDetail
         val historyEntry = watchHistory.firstOrNull { it.mediaId == freshMedia.id }
         val isLiked = historyEntry?.liked ?: false
+        val savedMangaProgress = remember(freshMedia.id, mangaReaderState) {
+            viewModel.getSavedMangaProgress(freshMedia.id)
+        }
         val similar = remember(catalog, freshMedia) {
             catalog.filter {
                 it.id != freshMedia.id &&
@@ -280,15 +342,17 @@ fun FasoCinemaAppShell() {
             media = freshMedia,
             similarMedia = similar,
             reviews = reviews,
-            userPlan = userPlan,
             inWatchlist = freshMedia.id in watchlistIds,
             isLiked = isLiked,
             watchProgress = historyEntry,
             downloads = downloads,
+            defaultQuality = downloadQuality,
+            availableStorageLabel = availableStorageLabel,
+            savedMangaProgress = savedMangaProgress,
             onBack = { detailMedia = null },
-            onPlayEpisode = { ep ->
+            onPlayEpisode = { ep, quality ->
                 viewModel.markMediaViewed(freshMedia.id)
-                playingState = freshMedia to ep.number
+                playingState = ActivePlayRequest(freshMedia, ep.number, quality)
             },
             onPlayTrailer = {
                 val trailerMedia = freshMedia.copy(
@@ -298,16 +362,23 @@ fun FasoCinemaAppShell() {
                         MediaEpisode(1, "Bande-annonce officielle", 2, freshMedia.trailerUrl).toMap()
                     )
                 )
-                playingState = trailerMedia to 1
+                playingState = ActivePlayRequest(trailerMedia, 1, downloadQuality)
+            },
+            onStartWatchParty = { ep ->
+                watchPartyPreselected = freshMedia to ep.number
+                showWatchPartyLobby = true
             },
             onOpenMangaChapter = { chapterNum ->
                 mangaReaderState = freshMedia to chapterNum
             },
-            onDownloadEpisode = { ep ->
-                viewModel.downloadEpisode(freshMedia, ep, userPlan)
+            onDownloadMangaChapter = { chap ->
+                viewModel.downloadMangaChapter(freshMedia, chap)
             },
-            onDownloadAllEpisodes = {
-                viewModel.downloadAllEpisodes(freshMedia, userPlan)
+            onDownloadEpisode = { ep, quality ->
+                viewModel.downloadEpisode(freshMedia, ep, qualityOverride = quality)
+            },
+            onDownloadSeasonEpisodes = { eps, quality ->
+                viewModel.downloadSeasonEpisodes(freshMedia, eps, qualityOverride = quality)
             },
             onDeleteDownload = { key -> viewModel.removeDownload(key) },
             onToggleWatchlist = { viewModel.toggleWatchlist(freshMedia) },
@@ -316,16 +387,43 @@ fun FasoCinemaAppShell() {
                 viewModel.submitReview(freshMedia.id, stars, comment)
             },
             onDeleteReview = { reviewId -> viewModel.deleteReview(reviewId) },
-            onSelectSimilar = { sim -> detailMedia = sim },
-            onNavigateToSubscription = {
-                detailMedia = null
-                selectedTab = MainTab.PROFILE
-            }
+            onSelectSimilar = { sim -> detailMedia = sim }
         )
+        if (showWatchPartyLobby) {
+            WatchPartyLobbyDialog(
+                catalog = catalog,
+                firebaseUser = firebaseUser,
+                isLoading = isActionLoading,
+                preselectedMedia = watchPartyPreselected.first,
+                preselectedEpisodeNumber = watchPartyPreselected.second,
+                onSignIn = { activity?.let { viewModel.signInWithGoogle(it) } },
+                onCreateRoom = { media, epNum ->
+                    viewModel.createWatchParty(media, epNum) {
+                        showWatchPartyLobby = false
+                        detailMedia = null
+                        playingState = ActivePlayRequest(media, epNum, downloadQuality)
+                    }
+                },
+                onJoinRoom = { code ->
+                    viewModel.joinWatchParty(code) { room, found ->
+                        showWatchPartyLobby = false
+                        detailMedia = null
+                        val target = found ?: CatalogMedia(
+                            id = room.mediaId,
+                            title = room.mediaTitle,
+                            posterUrl = room.posterUrl,
+                            videoUrl = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                        )
+                        playingState = ActivePlayRequest(target, room.episodeNumber, downloadQuality)
+                    }
+                },
+                onDismiss = { showWatchPartyLobby = false }
+            )
+        }
         return
     }
 
-    // 4. Adaptive Main Navigation Shell (direct access without Google Sign-In)
+    // 4. Adaptive Main Navigation Shell (100% Free Access)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 600.dp
 
@@ -341,17 +439,22 @@ fun FasoCinemaAppShell() {
                     ) {
                         MainTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
+                            val tabLabel = stringResource(tab.labelRes)
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { selectedTab = tab },
+                                onClick = {
+                                    selectedTab = tab
+                                    if (tab == MainTab.OFFLINE) viewModel.refreshAvailableStorage()
+                                },
                                 icon = {
                                     TabIconWithBadge(
                                         tab = tab,
+                                        tabLabel = tabLabel,
                                         selected = selected,
                                         completedDownloadsCount = completedDownloadsCount
                                     )
                                 },
-                                label = { Text(tab.label) },
+                                label = { Text(tabLabel, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = CrimsonPrimary,
                                     selectedTextColor = TextPrimary,
@@ -378,17 +481,22 @@ fun FasoCinemaAppShell() {
                     ) {
                         MainTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
+                            val tabLabel = stringResource(tab.labelRes)
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { selectedTab = tab },
+                                onClick = {
+                                    selectedTab = tab
+                                    if (tab == MainTab.OFFLINE) viewModel.refreshAvailableStorage()
+                                },
                                 icon = {
                                     TabIconWithBadge(
                                         tab = tab,
+                                        tabLabel = tabLabel,
                                         selected = selected,
                                         completedDownloadsCount = completedDownloadsCount
                                     )
                                 },
-                                label = { Text(tab.label) },
+                                label = { Text(tabLabel) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = CrimsonPrimary,
                                     selectedTextColor = TextPrimary,
@@ -414,41 +522,50 @@ fun FasoCinemaAppShell() {
                             profiles = profiles,
                             activeProfileId = activeProfileId,
                             catalog = catalog,
-                            upcomingReleases = viewModel.upcomingReleases,
+                            isCatalogLoading = isCatalogLoading,
+                            catalogError = catalogError,
+                            upcomingReleases = upcomingReleases,
                             reminderIds = reminderIds,
                             recommendations = recommendations,
                             watchHistory = watchHistory,
                             watchlistIds = watchlistIds,
                             downloads = downloads,
                             isOfflineMode = isOfflineActive,
+                            onRetryCatalog = { viewModel.refreshDynamicCatalog() },
                             onSelectMedia = { media -> detailMedia = media },
                             onPlayMedia = { media, epNum ->
-                                if (userPlan.canAccess(media.requiredPlanEnum())) {
-                                    viewModel.markMediaViewed(media.id)
-                                    playingState = media to epNum
-                                } else {
-                                    detailMedia = media
-                                }
+                                viewModel.markMediaViewed(media.id)
+                                playingState = ActivePlayRequest(media, epNum, downloadQuality)
                             },
                             onPlayUpcomingTrailer = { release ->
-                                playingState = release.toTrailerMedia() to 1
+                                playingState = ActivePlayRequest(release.toTrailerMedia(), 1, downloadQuality)
                             },
                             onToggleUpcomingReminder = handleToggleReminder,
                             onToggleWatchlist = { viewModel.toggleWatchlist(it) },
                             onSwitchProfile = { viewModel.switchActiveProfile(it) },
                             onOpenSubscriptions = { selectedTab = MainTab.PROFILE },
-                            onOpenOfflineTab = { selectedTab = MainTab.OFFLINE },
-                            onOpenSearch = { selectedTab = MainTab.EXPLORE }
+                            onOpenOfflineTab = {
+                                viewModel.refreshAvailableStorage()
+                                selectedTab = MainTab.OFFLINE
+                            },
+                            onOpenSearch = { selectedTab = MainTab.EXPLORE },
+                            onOpenWatchPartyLobby = {
+                                watchPartyPreselected = catalog.firstOrNull() to 1
+                                showWatchPartyLobby = true
+                            }
                         )
 
                         MainTab.EXPLORE -> ExploreScreen(
                             catalog = catalog,
-                            upcomingReleases = viewModel.upcomingReleases,
+                            isCatalogLoading = isCatalogLoading,
+                            catalogError = catalogError,
+                            upcomingReleases = upcomingReleases,
                             reminderIds = reminderIds,
                             downloads = downloads,
+                            onRefreshCatalog = { viewModel.refreshDynamicCatalog() },
                             onSelectMedia = { detailMedia = it },
                             onPlayUpcomingTrailer = { release ->
-                                playingState = release.toTrailerMedia() to 1
+                                playingState = ActivePlayRequest(release.toTrailerMedia(), 1, downloadQuality)
                             },
                             onToggleUpcomingReminder = handleToggleReminder
                         )
@@ -457,34 +574,71 @@ fun FasoCinemaAppShell() {
                             downloads = downloads,
                             catalog = catalog,
                             watchHistory = watchHistory,
-                            userPlan = userPlan,
                             downloadQuality = downloadQuality,
                             wifiOnlyDownloads = wifiOnlyDownloads,
+                            smartDownloadsEnabled = smartDownloadsEnabled,
+                            deleteWatchedAfterSmartDownload = deleteWatchedAfterSmartDownload,
+                            availableStorageLabel = availableStorageLabel,
                             isNetworkConnected = isNetworkConnected,
                             manualOfflineMode = manualOfflineMode,
                             onToggleManualOffline = { viewModel.toggleManualOfflineMode(it) },
                             onUpdateDownloadPreferences = { q, wifi -> viewModel.updateDownloadPreferences(q, wifi) },
-                            onPlayOffline = { media, epNum -> playingState = media to epNum },
+                            onToggleSmartDownloads = { viewModel.setSmartDownloadsEnabled(it) },
+                            onToggleDeleteWatched = { viewModel.setDeleteWatchedAfterSmartDownload(it) },
+                            onPlayOffline = { media, epNum ->
+                                playingState = ActivePlayRequest(media, epNum, downloadQuality)
+                            },
                             onOpenMangaChapter = { media, chNum -> mangaReaderState = media to chNum },
-                            onQuickDownload = { media, ep -> viewModel.downloadEpisode(media, ep, userPlan) },
+                            onQuickDownload = { media, ep -> viewModel.downloadEpisode(media, ep) },
                             onPauseDownload = { viewModel.pauseDownload(it) },
-                            onResumeDownload = { viewModel.resumeDownload(it, userPlan) },
-                            onRetryDownload = { dl -> viewModel.retryDownload(dl, userPlan) },
+                            onResumeDownload = { viewModel.resumeDownload(it) },
+                            onCancelDownload = { viewModel.cancelDownload(it) },
+                            onRetryDownload = { dl -> viewModel.retryDownload(dl) },
                             onDeleteDownload = { viewModel.removeDownload(it) },
                             onBrowseCatalog = { selectedTab = MainTab.EXPLORE }
                         )
 
                         MainTab.STUDIO -> CinemaStudioScreen(
                             userAccount = userAccount,
-                            currentUserId = "local_user",
+                            firebaseUser = firebaseUser,
+                            currentUserId = firebaseUser?.uid ?: "local_user",
                             catalog = catalog,
                             reviews = reviews,
                             isActionLoading = isActionLoading,
+                            catalogFeedUrl = catalogFeedUrl,
+                            catalogSourceName = catalogSourceName,
+                            isMuxApiConfigured = viewModel.isMuxApiConfigured,
+                            muxAssets = muxAssets,
+                            isMuxLoading = isMuxLoading,
+                            muxUploadStage = muxUploadStage,
+                            muxUploadProgress = muxUploadProgress,
+                            onSignInGoogle = { activity?.let { viewModel.signInWithGoogle(it) } },
+                            onSignOutGoogle = { viewModel.signOutGoogle(context) },
+                            onUpdateCatalogFeedUrl = { viewModel.updateCatalogFeedUrl(it) },
+                            onImportCatalogJson = { rawJson, onDone ->
+                                viewModel.importCatalogFromJson(rawJson, onDone)
+                            },
+                            onRefreshMuxAssets = { viewModel.refreshMuxAssets() },
+                            onUploadVideoToMux = { uri, onUploaded ->
+                                viewModel.uploadVideoToMux(context, uri, onUploaded)
+                            },
                             onActivateCinemaAccount = { studioName ->
                                 viewModel.updateAccountRole(AccountRole.CINEMA, studioName)
                             },
                             onPublishMedia = { media, onDone ->
                                 viewModel.publishCinemaMedia(media, onDone)
+                            },
+                            onAddEpisodeToSeries = { media, seasonNum, epTitle, durMin, rawUrl, introStart, introEnd, onDone ->
+                                viewModel.addEpisodeToSeries(
+                                    media = media,
+                                    seasonNumber = seasonNum,
+                                    episodeTitle = epTitle,
+                                    durationMinutes = durMin,
+                                    rawVideoUrl = rawUrl,
+                                    introStartSec = introStart,
+                                    introEndSec = introEnd,
+                                    onSuccess = onDone
+                                )
                             },
                             onDeleteMedia = { viewModel.deletePublishedMedia(it) },
                             onSelectMedia = { detailMedia = it }
@@ -492,15 +646,20 @@ fun FasoCinemaAppShell() {
 
                         MainTab.PROFILE -> ProfileAndSubscriptionScreen(
                             userAccount = userAccount,
+                            firebaseUser = firebaseUser,
+                            isAuthLoading = isActionLoading,
                             profiles = profiles,
                             activeProfileId = activeProfileId,
                             watchlistItems = watchlistMedia,
                             watchHistory = watchHistory,
+                            downloads = downloads,
+                            catalog = catalog,
+                            mangaTitlesStarted = mangaTitlesStarted,
                             completedDownloadsCount = completedDownloadsCount,
-                            isActionLoading = isActionLoading,
+                            onSignInGoogle = { activity?.let { viewModel.signInWithGoogle(it) } },
+                            onSignOutGoogle = { viewModel.signOutGoogle(context) },
                             onUpdateDisplayName = { viewModel.updateDisplayName(it) },
                             onUpdateRole = { role, studioName -> viewModel.updateAccountRole(role, studioName) },
-                            onUpdateSubscription = { plan, method -> viewModel.updateSubscription(plan, method) },
                             onToggleFavoriteGenre = { genre, current -> viewModel.toggleFavoriteGenre(genre, current) },
                             onSaveSubProfile = { id, name, kids, color, pin ->
                                 viewModel.saveSubProfile(id, name, kids, color, pin)
@@ -512,6 +671,36 @@ fun FasoCinemaAppShell() {
                     }
                 }
             }
+        }
+
+        if (showWatchPartyLobby) {
+            WatchPartyLobbyDialog(
+                catalog = catalog,
+                firebaseUser = firebaseUser,
+                isLoading = isActionLoading,
+                preselectedMedia = watchPartyPreselected.first,
+                preselectedEpisodeNumber = watchPartyPreselected.second,
+                onSignIn = { activity?.let { viewModel.signInWithGoogle(it) } },
+                onCreateRoom = { media, epNum ->
+                    viewModel.createWatchParty(media, epNum) {
+                        showWatchPartyLobby = false
+                        playingState = ActivePlayRequest(media, epNum, downloadQuality)
+                    }
+                },
+                onJoinRoom = { code ->
+                    viewModel.joinWatchParty(code) { room, found ->
+                        showWatchPartyLobby = false
+                        val target = found ?: CatalogMedia(
+                            id = room.mediaId,
+                            title = room.mediaTitle,
+                            posterUrl = room.posterUrl,
+                            videoUrl = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                        )
+                        playingState = ActivePlayRequest(target, room.episodeNumber, downloadQuality)
+                    }
+                },
+                onDismiss = { showWatchPartyLobby = false }
+            )
         }
     }
 }
@@ -527,13 +716,13 @@ private fun UpcomingRelease.toTrailerMedia(): CatalogMedia = CatalogMedia(
     backdropUrl = posterUrl,
     videoUrl = trailerUrl,
     trailerUrl = trailerUrl,
-    requiredPlan = SubscriptionPlan.FREE.name,
     episodes = listOf(MediaEpisode(1, "Bande-annonce officielle", 2, trailerUrl).toMap())
 )
 
 @Composable
 private fun TabIconWithBadge(
     tab: MainTab,
+    tabLabel: String,
     selected: Boolean,
     completedDownloadsCount: Int
 ) {
@@ -547,13 +736,13 @@ private fun TabIconWithBadge(
         ) {
             Icon(
                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                contentDescription = tab.label
+                contentDescription = tabLabel
             )
         }
     } else {
         Icon(
             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-            contentDescription = tab.label
+            contentDescription = tabLabel
         )
     }
 }

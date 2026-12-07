@@ -28,8 +28,10 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.MovieFilter
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Theaters
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -46,6 +48,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,8 +70,8 @@ import com.example.data.local.DownloadStatus
 import com.example.data.local.OfflineDownloadEntity
 import com.example.data.model.CatalogMedia
 import com.example.data.model.MediaSection
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UpcomingRelease
+import com.example.ui.components.ExploreGridSkeleton
 import com.example.ui.components.PosterMediaCard
 import com.example.ui.theme.CinemaGold
 import com.example.ui.theme.CrimsonPrimary
@@ -86,12 +89,29 @@ private enum class CatalogSort(val label: String) {
     ALPHA("A → Z")
 }
 
+private enum class YearFilter(val label: String) {
+    ALL("Toutes"),
+    Y2026("2026"),
+    Y2025("2025"),
+    OLDER("2024 & avant")
+}
+
+private enum class DurationFilter(val label: String) {
+    ALL("Toutes"),
+    SHORT("< 30 min"),
+    MEDIUM("30-90 min"),
+    LONG("> 90 min")
+}
+
 @Composable
 fun ExploreScreen(
     catalog: List<CatalogMedia>,
+    isCatalogLoading: Boolean,
+    catalogError: String?,
     upcomingReleases: List<UpcomingRelease>,
     reminderIds: Set<String>,
     downloads: List<OfflineDownloadEntity>,
+    onRefreshCatalog: () -> Unit,
     onSelectMedia: (CatalogMedia) -> Unit,
     onPlayUpcomingTrailer: (UpcomingRelease) -> Unit,
     onToggleUpcomingReminder: (UpcomingRelease) -> Unit
@@ -100,9 +120,17 @@ fun ExploreScreen(
     // 0: Films, 1: Séries, 2: Manga, 3: Prochainement
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf("Tous") }
-    var selectedPlan by remember { mutableStateOf<SubscriptionPlan?>(null) }
     var selectedSort by remember { mutableStateOf(CatalogSort.POPULAR) }
     var onlyOffline by remember { mutableStateOf(false) }
+    var showAdvancedFilters by remember { mutableStateOf(false) }
+    var selectedYear by remember { mutableStateOf(YearFilter.ALL) }
+    var selectedMinRating by remember { mutableStateOf(0.0) }
+    var selectedDuration by remember { mutableStateOf(DurationFilter.ALL) }
+    var selectedCollection by remember { mutableStateOf("Toutes") }
+
+    val availableCollections = remember(catalog) {
+        listOf("Toutes") + catalog.mapNotNull { it.collectionTag.trim().takeIf(String::isNotEmpty) }.distinct()
+    }
 
     val isUpcomingTab = selectedTabIndex == MediaSection.entries.size
     val selectedSection = if (!isUpcomingTab) MediaSection.entries[selectedTabIndex] else MediaSection.FILMS
@@ -112,23 +140,40 @@ fun ExploreScreen(
     }
 
     val filteredItems = remember(
-        catalog, searchQuery, isUpcomingTab, selectedSection, selectedCategory, selectedPlan, selectedSort, onlyOffline, downloadedIds
+        catalog, searchQuery, isUpcomingTab, selectedSection, selectedCategory, selectedSort,
+        onlyOffline, downloadedIds, selectedYear, selectedMinRating, selectedDuration, selectedCollection
     ) {
         val base = catalog.filter { item ->
             val matchesQuery = searchQuery.isBlank() ||
                 item.title.contains(searchQuery, ignoreCase = true) ||
                 item.category.contains(searchQuery, ignoreCase = true) ||
                 item.genres.any { it.contains(searchQuery, ignoreCase = true) } ||
-                item.creatorName.contains(searchQuery, ignoreCase = true)
+                item.creatorName.contains(searchQuery, ignoreCase = true) ||
+                item.collectionTag.contains(searchQuery, ignoreCase = true)
 
             val matchesSection = if (searchQuery.isNotBlank() || isUpcomingTab) true else item.sectionEnum() == selectedSection
             val matchesCategory = selectedCategory == "Tous" ||
                 item.category.equals(selectedCategory, ignoreCase = true) ||
                 item.genres.any { it.equals(selectedCategory, ignoreCase = true) }
-            val matchesPlan = selectedPlan == null || item.requiredPlanEnum() == selectedPlan
             val matchesOffline = !onlyOffline || item.id in downloadedIds
+            val matchesYear = when (selectedYear) {
+                YearFilter.ALL -> true
+                YearFilter.Y2026 -> item.releaseYear >= 2026L
+                YearFilter.Y2025 -> item.releaseYear == 2025L
+                YearFilter.OLDER -> item.releaseYear <= 2024L
+            }
+            val matchesRating = item.rating >= selectedMinRating
+            val matchesDuration = when (selectedDuration) {
+                DurationFilter.ALL -> true
+                DurationFilter.SHORT -> item.durationMinutes < 30L
+                DurationFilter.MEDIUM -> item.durationMinutes in 30L..90L
+                DurationFilter.LONG -> item.durationMinutes > 90L
+            }
+            val matchesCollection = selectedCollection == "Toutes" ||
+                item.collectionTag.equals(selectedCollection, ignoreCase = true)
 
-            matchesQuery && matchesSection && matchesCategory && matchesPlan && matchesOffline
+            matchesQuery && matchesSection && matchesCategory && matchesOffline &&
+                matchesYear && matchesRating && matchesDuration && matchesCollection
         }
         when (selectedSort) {
             CatalogSort.POPULAR -> base.sortedByDescending { it.viewsCount }
@@ -166,11 +211,43 @@ fun ExploreScreen(
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = if (isUpcomingTab) "${filteredUpcoming.size} à venir" else "${filteredItems.size} titre(s)",
-                style = MaterialTheme.typography.labelLarge,
-                color = CinemaGold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (isUpcomingTab) "${filteredUpcoming.size} à venir" else "${filteredItems.size} titre(s)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CinemaGold
+                )
+                IconButton(onClick = onRefreshCatalog) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Actualiser le catalogue", tint = CinemaGold)
+                }
+            }
+        }
+
+        if (catalogError != null) {
+            Surface(
+                color = CrimsonPrimary.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .border(1.dp, CrimsonPrimary.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = catalogError,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRefreshCatalog) {
+                        Text("Réessayer", color = CinemaGold)
+                    }
+                }
+            }
         }
 
         OutlinedTextField(
@@ -293,7 +370,7 @@ fun ExploreScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${release.section.label} • ${release.category} • ${release.studioName} • ${release.requiredPlan.title}",
+                                    text = "${release.section.label} • ${release.category} • ${release.studioName} • Gratuit",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CinemaGold
                                 )
@@ -366,12 +443,38 @@ fun ExploreScreen(
                 }
             }
 
-            // Plan Access + Offline + Sort Row
+            // Advanced Filters + Offline + Sort Row
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                item {
+                    val hasAdvActive = selectedYear != YearFilter.ALL ||
+                        selectedMinRating > 0.0 ||
+                        selectedDuration != DurationFilter.ALL ||
+                        selectedCollection != "Toutes"
+                    FilterChip(
+                        selected = showAdvancedFilters || hasAdvActive,
+                        onClick = { showAdvancedFilters = !showAdvancedFilters },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = null,
+                                tint = if (showAdvancedFilters || hasAdvActive) ObsidianBlack else CinemaGold,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        label = { Text("Filtres", style = MaterialTheme.typography.labelSmall) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = ObsidianCard,
+                            labelColor = CinemaGold,
+                            selectedContainerColor = CinemaGold,
+                            selectedLabelColor = ObsidianBlack
+                        ),
+                        modifier = Modifier.testTag("explore_advanced_filters_toggle")
+                    )
+                }
                 item {
                     FilterChip(
                         selected = onlyOffline,
@@ -407,29 +510,73 @@ fun ExploreScreen(
                         )
                     )
                 }
-                items(listOf(null to "Tout accès", SubscriptionPlan.FREE to "Gratuit", SubscriptionPlan.ESSENTIAL to "Essentiel", SubscriptionPlan.VIP to "VIP")) { (plan, label) ->
-                    val selected = selectedPlan == plan
-                    FilterChip(
-                        selected = selected,
-                        onClick = { selectedPlan = plan },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = ObsidianCard,
-                            labelColor = TextSecondary,
-                            selectedContainerColor = CinemaGold.copy(alpha = 0.25f),
-                            selectedLabelColor = CinemaGold
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = OutlineSubtle,
-                            selectedBorderColor = CinemaGold
-                        )
-                    )
+            }
+
+            if (showAdvancedFilters) {
+                Surface(
+                    color = ObsidianCard,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .border(1.dp, OutlineSubtle, RoundedCornerShape(14.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Année de sortie", style = MaterialTheme.typography.labelSmall, color = CinemaGold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(YearFilter.entries) { yf ->
+                                FilterChip(
+                                    selected = selectedYear == yf,
+                                    onClick = { selectedYear = yf },
+                                    label = { Text(yf.label, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+
+                        Text("Note minimale", style = MaterialTheme.typography.labelSmall, color = CinemaGold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf(0.0 to "Toutes", 8.5 to "8.5+", 9.0 to "9.0+")) { (minR, lbl) ->
+                                FilterChip(
+                                    selected = selectedMinRating == minR,
+                                    onClick = { selectedMinRating = minR },
+                                    label = { Text(lbl, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+
+                        Text("Durée", style = MaterialTheme.typography.labelSmall, color = CinemaGold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(DurationFilter.entries) { df ->
+                                FilterChip(
+                                    selected = selectedDuration == df,
+                                    onClick = { selectedDuration = df },
+                                    label = { Text(df.label, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+
+                        if (availableCollections.size > 1) {
+                            Text("Collection", style = MaterialTheme.typography.labelSmall, color = CinemaGold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(availableCollections) { col ->
+                                    FilterChip(
+                                        selected = selectedCollection == col,
+                                        onClick = { selectedCollection = col },
+                                        label = { Text(col, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            if (filteredItems.isEmpty()) {
+            if (isCatalogLoading && filteredItems.isEmpty()) {
+                ExploreGridSkeleton()
+            } else if (filteredItems.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -459,8 +606,11 @@ fun ExploreScreen(
                         onClick = {
                             searchQuery = ""
                             selectedCategory = "Tous"
-                            selectedPlan = null
                             onlyOffline = false
+                            selectedYear = YearFilter.ALL
+                            selectedMinRating = 0.0
+                            selectedDuration = DurationFilter.ALL
+                            selectedCollection = "Toutes"
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = CinemaGold)
                     ) {

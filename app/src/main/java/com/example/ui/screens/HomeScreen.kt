@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -70,13 +71,13 @@ import com.example.data.local.OfflineDownloadEntity
 import com.example.data.model.CatalogMedia
 import com.example.data.model.MediaSection
 import com.example.data.model.RecommendedMedia
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UpcomingRelease
 import com.example.data.model.UserAccount
 import com.example.data.model.ViewerProfile
 import com.example.data.model.WatchHistoryEntry
 import com.example.ui.components.ContinueWatchingCard
 import com.example.ui.components.HeroCarousel
+import com.example.ui.components.HomeCatalogSkeleton
 import com.example.ui.components.PosterMediaCard
 import com.example.ui.components.TopRankedMediaCard
 import com.example.ui.theme.CinemaGold
@@ -95,6 +96,8 @@ fun HomeScreen(
     profiles: List<ViewerProfile>,
     activeProfileId: String,
     catalog: List<CatalogMedia>,
+    isCatalogLoading: Boolean,
+    catalogError: String?,
     upcomingReleases: List<UpcomingRelease>,
     reminderIds: Set<String>,
     recommendations: List<RecommendedMedia>,
@@ -102,6 +105,7 @@ fun HomeScreen(
     watchlistIds: Set<String>,
     downloads: List<OfflineDownloadEntity>,
     isOfflineMode: Boolean,
+    onRetryCatalog: () -> Unit,
     onSelectMedia: (CatalogMedia) -> Unit,
     onPlayMedia: (CatalogMedia, Int) -> Unit,
     onPlayUpcomingTrailer: (UpcomingRelease) -> Unit,
@@ -110,7 +114,8 @@ fun HomeScreen(
     onSwitchProfile: (String) -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenOfflineTab: () -> Unit,
-    onOpenSearch: () -> Unit
+    onOpenSearch: () -> Unit,
+    onOpenWatchPartyLobby: () -> Unit = {}
 ) {
     var selectedSectionFilter by remember { mutableStateOf<MediaSection?>(null) }
     var showProfilePicker by remember { mutableStateOf(false) }
@@ -171,6 +176,12 @@ fun HomeScreen(
     val filmsList = remember(filteredCatalog) { filteredCatalog.filter { it.sectionEnum() == MediaSection.FILMS } }
     val seriesList = remember(filteredCatalog) { filteredCatalog.filter { it.sectionEnum() == MediaSection.SERIES } }
     val mangaList = remember(filteredCatalog) { filteredCatalog.filter { it.sectionEnum() == MediaSection.MANGA } }
+    val collectionsMap = remember(filteredCatalog) {
+        filteredCatalog
+            .filter { it.collectionTag.isNotBlank() }
+            .groupBy { it.collectionTag.trim() }
+            .filter { it.value.isNotEmpty() }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -236,18 +247,17 @@ fun HomeScreen(
                         }
                     }
 
-                    val plan = userAccount?.planEnum() ?: SubscriptionPlan.FREE
                     Surface(
-                        color = if (plan == SubscriptionPlan.VIP) CinemaGold.copy(alpha = 0.2f) else ObsidianCard,
+                        color = EmeraldOffline.copy(alpha = 0.16f),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .border(
                                 1.dp,
-                                if (plan == SubscriptionPlan.VIP) CinemaGold else OutlineSubtle,
+                                EmeraldOffline.copy(alpha = 0.45f),
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { onOpenSubscriptions() }
-                            .testTag("home_plan_pill")
+                            .testTag("home_free_pill")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -256,14 +266,14 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Filled.WorkspacePremium,
                                 contentDescription = null,
-                                tint = if (plan == SubscriptionPlan.FREE) TextSecondary else CinemaGold,
+                                tint = EmeraldOffline,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = plan.title,
+                                text = "Gratuit",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (plan == SubscriptionPlan.FREE) TextSecondary else CinemaGold,
+                                color = EmeraldOffline,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -329,6 +339,70 @@ fun HomeScreen(
                         tag = "filter_${section.name.lowercase()}"
                     )
                 }
+                item {
+                    Surface(
+                        color = CinemaGold.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .border(1.dp, CinemaGold.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                            .clickable { onOpenWatchPartyLobby() }
+                            .testTag("home_watch_party_pill")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Groups,
+                                contentDescription = "Watch Party",
+                                tint = CinemaGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Watch Party",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CinemaGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (catalogError != null) {
+            item {
+                Surface(
+                    color = CrimsonPrimary.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .border(1.dp, CrimsonPrimary.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = catalogError,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onRetryCatalog) {
+                            Text("Réessayer", color = CinemaGold)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isCatalogLoading && filteredCatalog.isEmpty()) {
+            item {
+                HomeCatalogSkeleton()
             }
         }
 
@@ -640,6 +714,25 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(mangaList, key = { "manga_${it.id}" }) { media ->
+                        PosterMediaCard(
+                            media = media,
+                            isDownloaded = media.id in downloadedMediaIds,
+                            onClick = { onSelectMedia(media) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Editorial Collections ("Collections & Sagas")
+        collectionsMap.forEach { (collectionName, itemsInCollection) ->
+            item(key = "col_$collectionName") {
+                SectionHeader(title = collectionName, accentText = "Collection • ${itemsInCollection.size} titres")
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(itemsInCollection, key = { "col_${collectionName}_${it.id}" }) { media ->
                         PosterMediaCard(
                             media = media,
                             isDownloaded = media.id in downloadedMediaIds,

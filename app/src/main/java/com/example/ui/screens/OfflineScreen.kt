@@ -26,13 +26,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,7 +75,6 @@ import com.example.data.model.CatalogMedia
 import com.example.data.model.DownloadQuality
 import com.example.data.model.MediaEpisode
 import com.example.data.model.MediaSection
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.WatchHistoryEntry
 import com.example.ui.theme.CinemaGold
 import com.example.ui.theme.CrimsonPrimary
@@ -84,6 +86,7 @@ import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import java.io.File
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,18 +94,23 @@ fun OfflineScreen(
     downloads: List<OfflineDownloadEntity>,
     catalog: List<CatalogMedia>,
     watchHistory: List<WatchHistoryEntry>,
-    userPlan: SubscriptionPlan,
     downloadQuality: DownloadQuality,
     wifiOnlyDownloads: Boolean,
+    smartDownloadsEnabled: Boolean = true,
+    deleteWatchedAfterSmartDownload: Boolean = false,
+    availableStorageLabel: String,
     isNetworkConnected: Boolean,
     manualOfflineMode: Boolean,
     onToggleManualOffline: (Boolean) -> Unit,
     onUpdateDownloadPreferences: (DownloadQuality, Boolean) -> Unit,
+    onToggleSmartDownloads: (Boolean) -> Unit = {},
+    onToggleDeleteWatched: (Boolean) -> Unit = {},
     onPlayOffline: (CatalogMedia, Int) -> Unit,
     onOpenMangaChapter: (CatalogMedia, Int) -> Unit,
     onQuickDownload: (CatalogMedia, MediaEpisode) -> Unit,
     onPauseDownload: (String) -> Unit,
     onResumeDownload: (OfflineDownloadEntity) -> Unit,
+    onCancelDownload: (String) -> Unit,
     onRetryDownload: (OfflineDownloadEntity) -> Unit,
     onDeleteDownload: (String) -> Unit,
     onBrowseCatalog: () -> Unit
@@ -111,7 +119,7 @@ fun OfflineScreen(
 
     val totalMb = remember(downloads) {
         val bytes = downloads.sumOf { if (it.downloadedBytes > 0L) it.downloadedBytes else it.totalBytes }
-        String.format("%.1f Mo", bytes / (1024.0 * 1024.0))
+        String.format(Locale.FRANCE, "%.1f Mo", bytes / (1024.0 * 1024.0))
     }
     val completedCount = remember(downloads) {
         downloads.count { it.status == DownloadStatus.COMPLETED.name }
@@ -133,9 +141,9 @@ fun OfflineScreen(
     val quickSuggestions = remember(catalog, downloads) {
         val alreadyKeys = downloads.map { it.mediaId }.toSet()
         listOfNotNull(
-            catalog.firstOrNull { it.sectionEnum() == MediaSection.FILMS && it.requiredPlanEnum() == SubscriptionPlan.FREE && it.id !in alreadyKeys },
-            catalog.firstOrNull { it.sectionEnum() == MediaSection.SERIES && it.requiredPlanEnum() == SubscriptionPlan.FREE && it.id !in alreadyKeys },
-            catalog.firstOrNull { it.sectionEnum() == MediaSection.MANGA && it.requiredPlanEnum() == SubscriptionPlan.FREE && it.id !in alreadyKeys }
+            catalog.firstOrNull { it.sectionEnum() == MediaSection.FILMS && it.id !in alreadyKeys },
+            catalog.firstOrNull { it.sectionEnum() == MediaSection.SERIES && it.id !in alreadyKeys },
+            catalog.firstOrNull { it.sectionEnum() == MediaSection.MANGA && it.id !in alreadyKeys }
         )
     }
 
@@ -149,19 +157,19 @@ fun OfflineScreen(
     ) {
         item {
             Text(
-                text = "Mes Téléchargements Hors-Ligne",
+                text = "Téléchargements",
                 style = MaterialTheme.typography.headlineMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Regardez vos films, séries et mangas téléchargés sans connexion internet.",
+                text = "Vidéos enregistrées dans le stockage privé de l'application (invisibles dans la galerie) pour lecture hors connexion.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
         }
 
-        // Offline Mode, Quality & Wi-Fi Settings Card
+        // Offline Mode, Private Storage, Quality & Wi-Fi Settings Card
         item {
             Surface(
                 color = ObsidianCard,
@@ -198,9 +206,9 @@ fun OfflineScreen(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = if (!isNetworkConnected) "Réseau déconnecté — Lecture locale active"
+                                    text = if (!isNetworkConnected) "Réseau déconnecté — Lecteur privé actif"
                                     else if (manualOfflineMode) "Lecture locale uniquement"
-                                    else "Connecté • Téléchargements disponibles",
+                                    else "Connecté • Téléchargements prêts",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (manualOfflineMode || !isNetworkConnected) EmeraldOffline else TextSecondary
                                 )
@@ -243,8 +251,61 @@ fun OfflineScreen(
                         )
                     }
 
+                    // Smart Downloads (Auto-download next episode on Wi-Fi)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Téléchargement intelligent (Wi-Fi)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Précharge l'épisode suivant à 85% de lecture",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = smartDownloadsEnabled,
+                            onCheckedChange = onToggleSmartDownloads,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ObsidianBlack,
+                                checkedTrackColor = EmeraldOffline
+                            ),
+                            modifier = Modifier.testTag("offline_smart_downloads_switch")
+                        )
+                    }
+
+                    if (smartDownloadsEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Supprimer l'épisode déjà regardé",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = deleteWatchedAfterSmartDownload,
+                                onCheckedChange = onToggleDeleteWatched,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = ObsidianBlack,
+                                    checkedTrackColor = CinemaGold
+                                ),
+                                modifier = Modifier.testTag("offline_delete_watched_switch")
+                            )
+                        }
+                    }
+
                     Spacer(Modifier.height(8.dp))
-                    Text("Qualité de téléchargement :", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    Text("Qualité par défaut :", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(top = 4.dp)
@@ -265,20 +326,42 @@ fun OfflineScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Surface(
+                        color = ObsidianElevated,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "$completedCount / ${if (userPlan.maxDownloads >= 999) "∞" else userPlan.maxDownloads} vidéos prêtes",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CinemaGold
-                        )
-                        Text(
-                            text = "Stockage utilisé : $totalMb",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary
-                        )
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Storage, contentDescription = null, tint = EmeraldOffline, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Espace libre : $availableStorageLabel",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = EmeraldOffline
+                                    )
+                                }
+                                Text(
+                                    text = "Utilisé : $totalMb ($completedCount prêt(s))",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CinemaGold
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Lock, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Répertoire interne privé • Lecture exclusivement dans Faso.cinema",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -348,7 +431,7 @@ fun OfflineScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Téléchargez vos films, séries ou mangas préférés et regardez-les ici sans connexion.",
+                            text = "Téléchargez vos films, séries ou mangas préférés en 480p, 720p ou 1080p et regardez-les ici sans connexion.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                             textAlign = TextAlign.Center
@@ -379,16 +462,26 @@ fun OfflineScreen(
                         videoUrl = dl.localFilePath
                     )
                 }
+                val isMangaChapter = remember(dl.downloadKey, dl.qualityLabel) {
+                    dl.downloadKey.startsWith("manga:") || dl.qualityLabel == "SCANS"
+                }
                 val fileReady = remember(dl.localFilePath, dl.status) {
-                    dl.status == DownloadStatus.COMPLETED.name && File(dl.localFilePath).exists()
+                    if (dl.status != DownloadStatus.COMPLETED.name) false
+                    else {
+                        val target = File(dl.localFilePath)
+                        target.exists() && ((target.isDirectory && !target.listFiles().isNullOrEmpty()) || (target.isFile && target.length() > 0L))
+                    }
                 }
                 val isDownloading = dl.status == DownloadStatus.DOWNLOADING.name
                 val isPaused = dl.status == DownloadStatus.PAUSED.name
                 val isFailed = dl.status == DownloadStatus.FAILED.name
+                val resolutionText = if (isMangaChapter) "Scans Manga" else DownloadQuality.fromRaw(dl.qualityLabel).resolutionTag
 
-                val watchProgress = historyByMedia[dl.mediaId]?.takeIf {
-                    it.episodeNumber.toInt() == dl.episodeNumber && it.progressFraction in 0.02f..0.95f
-                }
+                val watchProgress = if (!isMangaChapter) {
+                    historyByMedia[dl.mediaId]?.takeIf {
+                        it.episodeNumber.toInt() == dl.episodeNumber && it.progressFraction in 0.02f..0.95f
+                    }
+                } else null
 
                 Surface(
                     color = ObsidianCard,
@@ -397,7 +490,11 @@ fun OfflineScreen(
                         .fillMaxWidth()
                         .border(1.dp, if (fileReady) EmeraldOffline.copy(alpha = 0.35f) else OutlineSubtle, RoundedCornerShape(16.dp))
                         .clickable(enabled = fileReady) {
-                            onPlayOffline(matchingMedia, dl.episodeNumber)
+                            if (isMangaChapter) {
+                                onOpenMangaChapter(matchingMedia, dl.episodeNumber)
+                            } else {
+                                onPlayOffline(matchingMedia, dl.episodeNumber)
+                            }
                         }
                         .testTag("offline_item_${dl.downloadKey}")
                 ) {
@@ -448,7 +545,7 @@ fun OfflineScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = "Prêt hors-ligne • ${dl.sizeMbLabel} • ${DownloadQuality.fromRaw(dl.qualityLabel).label.substringBefore(" ")}",
+                                                text = "$resolutionText • ${dl.sizeMbLabel} • 100%",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = EmeraldOffline,
                                                 fontWeight = FontWeight.Bold
@@ -456,21 +553,21 @@ fun OfflineScreen(
                                         }
                                         isDownloading -> {
                                             Text(
-                                                text = "Téléchargement ${dl.progressPercent}%...",
+                                                text = "$resolutionText • ${dl.downloadedMbLabel} / ${dl.totalMbLabel} (${dl.progressPercent}%)",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = CinemaGold
                                             )
                                         }
                                         isPaused -> {
                                             Text(
-                                                text = "En pause (${dl.progressPercent}%)",
+                                                text = "En pause • $resolutionText • ${dl.progressPercent}%",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = CinemaGold
                                             )
                                         }
                                         else -> {
                                             Text(
-                                                text = if (isFailed) "Échec du téléchargement" else "Fichier indisponible",
+                                                text = if (isFailed) "Échec du téléchargement ($resolutionText)" else "Fichier indisponible",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = CrimsonPrimary
                                             )
@@ -483,15 +580,23 @@ fun OfflineScreen(
                                 IconButton(onClick = { onPauseDownload(dl.downloadKey) }) {
                                     Icon(Icons.Filled.Pause, contentDescription = "Mettre en pause", tint = CinemaGold)
                                 }
-                            }
-                            IconButton(
-                                onClick = { onDeleteDownload(dl.downloadKey) }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = "Supprimer",
-                                    tint = TextSecondary
-                                )
+                                IconButton(onClick = { onCancelDownload(dl.downloadKey) }) {
+                                    Icon(Icons.Filled.Cancel, contentDescription = "Annuler", tint = CrimsonPrimary)
+                                }
+                            } else if (isPaused) {
+                                IconButton(onClick = { onCancelDownload(dl.downloadKey) }) {
+                                    Icon(Icons.Filled.Cancel, contentDescription = "Annuler", tint = CrimsonPrimary)
+                                }
+                            } else {
+                                IconButton(
+                                    onClick = { onDeleteDownload(dl.downloadKey) }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = "Supprimer pour libérer l'espace",
+                                        tint = TextSecondary
+                                    )
+                                }
                             }
                         }
 
@@ -511,10 +616,16 @@ fun OfflineScreen(
                         if (fileReady) {
                             Spacer(Modifier.height(10.dp))
                             Button(
-                                onClick = { onPlayOffline(matchingMedia, dl.episodeNumber) },
+                                onClick = {
+                                    if (isMangaChapter) {
+                                        onOpenMangaChapter(matchingMedia, dl.episodeNumber)
+                                    } else {
+                                        onPlayOffline(matchingMedia, dl.episodeNumber)
+                                    }
+                                },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = CrimsonPrimary,
-                                    contentColor = TextPrimary
+                                    containerColor = if (isMangaChapter) CinemaGold else CrimsonPrimary,
+                                    contentColor = if (isMangaChapter) ObsidianBlack else TextPrimary
                                 ),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
@@ -522,13 +633,17 @@ fun OfflineScreen(
                                     .height(44.dp)
                                     .testTag("play_offline_${dl.downloadKey}")
                             ) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = if (isMangaChapter) Icons.AutoMirrored.Filled.MenuBook else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (watchProgress != null) {
-                                        "Reprendre hors connexion (${(watchProgress.progressFraction * 100).toInt()}%)"
-                                    } else {
-                                        "Regarder hors connexion"
+                                    text = when {
+                                        isMangaChapter -> "Lire le chapitre hors connexion"
+                                        watchProgress != null -> "Reprendre hors connexion (${(watchProgress.progressFraction * 100).toInt()}%)"
+                                        else -> "Lire dans Faso.cinema"
                                     },
                                     fontWeight = FontWeight.Bold
                                 )
@@ -616,7 +731,7 @@ fun OfflineScreen(
             item {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (downloads.isEmpty()) "Téléchargements rapides (Gratuits)" else "Ajouter d'autres titres hors-ligne",
+                    text = if (downloads.isEmpty()) "Téléchargements rapides" else "Ajouter d'autres titres hors-ligne",
                     style = MaterialTheme.typography.titleMedium,
                     color = CinemaGold,
                     fontWeight = FontWeight.Bold

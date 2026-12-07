@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.util.Locale
 
 enum class DownloadStatus {
     QUEUED,
@@ -38,8 +39,14 @@ data class OfflineDownloadEntity(
         get() {
             val bytes = if (downloadedBytes > 0L) downloadedBytes else totalBytes
             val mb = bytes / (1024.0 * 1024.0)
-            return String.format("%.1f Mo", mb)
+            return String.format(Locale.FRANCE, "%.1f Mo", mb)
         }
+
+    val downloadedMbLabel: String
+        get() = String.format(Locale.FRANCE, "%.1f Mo", downloadedBytes / (1024.0 * 1024.0))
+
+    val totalMbLabel: String
+        get() = String.format(Locale.FRANCE, "%.1f Mo", totalBytes / (1024.0 * 1024.0))
 }
 
 @Entity(tableName = "cached_catalog")
@@ -62,6 +69,8 @@ data class CachedCatalogEntity(
     val rating: Double,
     val featured: Boolean,
     val episodesJson: String,
+    val collectionTag: String = "",
+    val mangaChaptersJson: String = "[]",
     val cachedAtMillis: Long = System.currentTimeMillis()
 )
 
@@ -137,6 +146,8 @@ data class PublishedMediaEntity(
     val downloadsCount: Long,
     val featured: Boolean,
     val episodesJson: String,
+    val collectionTag: String = "",
+    val mangaChaptersJson: String = "[]",
     val createdAtMillis: Long = System.currentTimeMillis()
 )
 

@@ -251,11 +251,125 @@ test("Catalog RBAC: CINEMA account publishes, NORMAL account cannot publish; fil
   );
   await assertFails(normalDb.collection("catalog").doc("film_1").delete());
 
-  // Creator CINEMA account CAN update own film metadata
+  // Creator CINEMA account CAN update own film metadata + collectionTag
   await assertSucceeds(
     cinemaDb.collection("catalog").doc("film_1").update({
       title: "Les Étoiles du Sahel (Director Cut)",
+      collectionTag: "Pépites du Faso",
       updatedAt: pastDate(500),
     })
   );
 });
+
+test("WatchParty rooms and live chat: host creates/syncs, guest joins, non-members denied", async () => {
+  const hostDb = testEnv.authenticatedContext(NORMAL_UID).firestore();
+  const guestDb = testEnv.authenticatedContext(CINEMA_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext(OTHER_UID).firestore();
+  const ts = pastDate(10000);
+
+  const roomRefHost = hostDb.collection("watchParties").doc("room_faso_1");
+  await assertSucceeds(
+    roomRefHost.set({
+      roomCode: "FASO-7721",
+      hostUid: NORMAL_UID,
+      hostName: "Amina",
+      mediaId: "film_les_larmes_acier",
+      mediaTitle: "Les Larmes d'Acier",
+      posterUrl: "https://example.com/poster.jpg",
+      episodeNumber: 1,
+      playing: true,
+      positionMs: 12000,
+      active: true,
+      memberUids: [NORMAL_UID],
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Guest can find active room by roomCode
+  await assertSucceeds(
+    guestDb
+      .collection("watchParties")
+      .where("roomCode", "==", "FASO-7721")
+      .where("active", "==", true)
+      .get()
+  );
+
+  // Guest can join by adding their UID to memberUids
+  await assertSucceeds(
+    guestDb.collection("watchParties").doc("room_faso_1").update({
+      memberUids: [NORMAL_UID, CINEMA_UID],
+      updatedAt: pastDate(4000),
+    })
+  );
+
+  // Guest CANNOT hijack playback controls
+  await assertFails(
+    guestDb.collection("watchParties").doc("room_faso_1").update({
+      playing: false,
+      positionMs: 99000,
+      updatedAt: pastDate(3000),
+    })
+  );
+
+  // Host CAN sync playback position & state
+  await assertSucceeds(
+    roomRefHost.update({
+      playing: false,
+      positionMs: 45000,
+      updatedAt: pastDate(2000),
+    })
+  );
+
+  // Host and joined guest can send & list chat messages
+  await assertSucceeds(
+    guestDb
+      .collection("watchParties")
+      .doc("room_faso_1")
+      .collection("messages")
+      .doc("msg_1")
+      .set({
+        roomId: "room_faso_1",
+        senderUid: CINEMA_UID,
+        senderName: "Studio Ouaga",
+        text: "Super scène !",
+        memberUids: [NORMAL_UID, CINEMA_UID],
+        createdAt: pastDate(1500),
+      })
+  );
+
+  await assertSucceeds(
+    hostDb
+      .collection("watchParties")
+      .doc("room_faso_1")
+      .collection("messages")
+      .where("memberUids", "array-contains", NORMAL_UID)
+      .get()
+  );
+
+  // Outsider CANNOT read or send messages in a room they haven't joined
+  await assertFails(
+    outsiderDb
+      .collection("watchParties")
+      .doc("room_faso_1")
+      .collection("messages")
+      .where("memberUids", "array-contains", OTHER_UID)
+      .get()
+  );
+  await assertFails(
+    outsiderDb
+      .collection("watchParties")
+      .doc("room_faso_1")
+      .collection("messages")
+      .doc("msg_bad")
+      .set({
+        roomId: "room_faso_1",
+        senderUid: OTHER_UID,
+        senderName: "Intrus",
+        text: "Spam",
+        memberUids: [OTHER_UID],
+        createdAt: pastDate(1000),
+      })
+  );
+});
+

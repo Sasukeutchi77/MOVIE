@@ -1,8 +1,11 @@
 package com.example.data.model
 
+import com.example.data.remote.MuxMediaHelper
+import kotlinx.serialization.Serializable
+
 enum class AccountRole(val label: String, val subtitle: String) {
-    NORMAL("Compte Normal", "Regardez et téléchargez films, séries et mangas"),
-    CINEMA("Compte Cinéma", "Publiez vos films, séries et mangas sur Faso.cinema");
+    NORMAL("Compte Normal", "Regardez et téléchargez films, séries et mangas gratuitement"),
+    CINEMA("Compte Cinéma", "Hébergez sur Mux et publiez vos films, séries et mangas sur Faso.cinema");
 
     companion object {
         fun fromRaw(raw: String?): AccountRole =
@@ -10,46 +13,49 @@ enum class AccountRole(val label: String, val subtitle: String) {
     }
 }
 
-enum class SubscriptionPlan(
-    val title: String,
-    val priceLabel: String,
-    val qualityLabel: String,
-    val maxDownloads: Int,
-    val maxProfiles: Int,
-    val level: Int
+enum class DownloadQuality(
+    val label: String,
+    val resolutionTag: String,
+    val description: String
 ) {
-    FREE("Découverte", "0 FCFA / mois", "SD • 3 Hors-ligne", 3, 2, 0),
-    ESSENTIAL("Essentiel", "2 500 FCFA / mois", "Full HD • 15 Hors-ligne", 15, 3, 1),
-    VIP("Faso VIP", "5 000 FCFA / mois", "4K UHD • Hors-ligne illimité", 999, 4, 2);
-
-    fun canAccess(required: SubscriptionPlan): Boolean = level >= required.level
+    ECO("Éco (480p)", "480p", "Économise ~55% d'espace"),
+    STANDARD("Standard (720p)", "720p", "Équilibre qualité / taille"),
+    HD("Full HD (1080p)", "1080p", "Qualité cinéma optimale");
 
     companion object {
-        fun fromRaw(raw: String?): SubscriptionPlan =
-            entries.firstOrNull { it.name == raw } ?: FREE
+        fun fromRaw(raw: String?): DownloadQuality {
+            val cleaned = raw?.trim().orEmpty()
+            return entries.firstOrNull {
+                it.name.equals(cleaned, ignoreCase = true) ||
+                    it.resolutionTag.equals(cleaned, ignoreCase = true)
+            } ?: STANDARD
+        }
     }
 }
 
-enum class PaymentMethod(val label: String) {
-    NONE("Aucun"),
-    ORANGE_MONEY("Orange Money"),
-    MOOV_MONEY("Moov Money"),
-    CARD("Carte Bancaire");
+@Serializable
+data class VideoVariant(
+    val quality: String = "720p",
+    val url: String = "",
+    val estimatedSizeMb: Long = 0L,
+    val format: String = "MP4"
+) {
+    fun qualityEnum(): DownloadQuality = DownloadQuality.fromRaw(quality)
+
+    fun toMap(): Map<String, Any> = mapOf(
+        "quality" to quality,
+        "url" to url,
+        "estimatedSizeMb" to estimatedSizeMb,
+        "format" to format
+    )
 
     companion object {
-        fun fromRaw(raw: String?): PaymentMethod =
-            entries.firstOrNull { it.name == raw } ?: NONE
-    }
-}
-
-enum class DownloadQuality(val label: String, val description: String) {
-    ECO("Éco (480p)", "Économise ~50% d'espace"),
-    STANDARD("Standard (720p)", "Équilibre qualité / taille"),
-    HD("Haute Définition (1080p)", "Qualité cinéma optimale");
-
-    companion object {
-        fun fromRaw(raw: String?): DownloadQuality =
-            entries.firstOrNull { it.name == raw } ?: STANDARD
+        fun fromMap(map: Map<*, *>): VideoVariant = VideoVariant(
+            quality = map["quality"] as? String ?: "720p",
+            url = map["url"] as? String ?: "",
+            estimatedSizeMb = (map["estimatedSizeMb"] as? Number)?.toLong() ?: 0L,
+            format = map["format"] as? String ?: "MP4"
+        )
     }
 }
 
@@ -77,25 +83,52 @@ data class MediaEpisode(
     val number: Int = 1,
     val title: String = "",
     val durationMinutes: Int = 24,
-    val videoUrl: String = ""
+    val videoUrl: String = "",
+    val seasonNumber: Int = 1,
+    val variants: List<VideoVariant> = emptyList(),
+    val introStartSec: Int = 0,
+    val introEndSec: Int = 0
 ) {
+    val uniqueEpisodeKey: String
+        get() = "S${seasonNumber}E${number}"
+
     fun toMap(): Map<String, Any> = mapOf(
         "number" to number,
+        "seasonNumber" to seasonNumber,
         "title" to title,
         "durationMinutes" to durationMinutes,
-        "videoUrl" to videoUrl
+        "videoUrl" to videoUrl,
+        "variants" to variants.map { it.toMap() },
+        "introStartSec" to introStartSec,
+        "introEndSec" to introEndSec
     )
 
     companion object {
-        fun fromMap(map: Map<*, *>): MediaEpisode = MediaEpisode(
-            number = (map["number"] as? Number)?.toInt() ?: 1,
-            title = map["title"] as? String ?: "Épisode 1",
-            durationMinutes = (map["durationMinutes"] as? Number)?.toInt() ?: 24,
-            videoUrl = map["videoUrl"] as? String ?: ""
-        )
+        fun fromMap(map: Map<*, *>): MediaEpisode {
+            val rawVariants = (map["variants"] as? List<*>)
+                ?.mapNotNull { entry ->
+                    when (entry) {
+                        is VideoVariant -> entry
+                        is Map<*, *> -> VideoVariant.fromMap(entry)
+                        else -> null
+                    }
+                } ?: emptyList()
+
+            return MediaEpisode(
+                number = (map["number"] as? Number)?.toInt() ?: 1,
+                seasonNumber = (map["seasonNumber"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 1,
+                title = map["title"] as? String ?: "Épisode 1",
+                durationMinutes = (map["durationMinutes"] as? Number)?.toInt() ?: 24,
+                videoUrl = map["videoUrl"] as? String ?: "",
+                variants = rawVariants,
+                introStartSec = (map["introStartSec"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
+                introEndSec = (map["introEndSec"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+            )
+        }
     }
 }
 
+@Serializable
 data class MangaPage(
     val pageNumber: Int,
     val imageUrl: String,
@@ -103,6 +136,7 @@ data class MangaPage(
     val sceneTitle: String
 )
 
+@Serializable
 data class MangaChapter(
     val number: Int,
     val title: String,
@@ -126,27 +160,53 @@ data class CatalogMedia(
     val backdropUrl: String = "",
     val videoUrl: String = "",
     val trailerUrl: String = "",
-    val requiredPlan: String = SubscriptionPlan.FREE.name,
     val rating: Double = 8.5,
     val viewsCount: Long = 0L,
     val downloadsCount: Long = 0L,
     val featured: Boolean = false,
+    val variants: List<VideoVariant> = emptyList(),
     val episodes: List<Map<String, Any>> = emptyList(),
     val mangaChapters: List<MangaChapter> = emptyList(),
-    val bundledOnly: Boolean = false
+    val bundledOnly: Boolean = false,
+    val collectionTag: String = ""
 ) {
     fun sectionEnum(): MediaSection = MediaSection.fromRaw(section)
-    fun requiredPlanEnum(): SubscriptionPlan = SubscriptionPlan.fromRaw(requiredPlan)
 
     fun parsedEpisodes(): List<MediaEpisode> {
-        val parsed = episodes.map { MediaEpisode.fromMap(it) }.sortedBy { it.number }
+        val parsed = episodes
+            .map { MediaEpisode.fromMap(it) }
+            .sortedWith(compareBy<MediaEpisode> { it.seasonNumber }.thenBy { it.number })
         return if (parsed.isNotEmpty()) parsed else listOf(
             MediaEpisode(
                 number = 1,
+                seasonNumber = 1,
                 title = if (sectionEnum() == MediaSection.FILMS) title else "Épisode 1",
                 durationMinutes = durationMinutes.toInt().coerceAtLeast(1),
-                videoUrl = videoUrl
+                videoUrl = videoUrl,
+                variants = variants
             )
+        )
+    }
+
+    fun seasons(): List<Int> {
+        val distinct = parsedEpisodes().map { it.seasonNumber }.distinct().sorted()
+        return if (distinct.isNotEmpty()) distinct else listOf(1)
+    }
+
+    fun episodesForSeason(seasonNumber: Int): List<MediaEpisode> {
+        val matching = parsedEpisodes().filter { it.seasonNumber == seasonNumber }
+        return if (matching.isNotEmpty()) matching else parsedEpisodes()
+    }
+
+    fun variantsFor(episode: MediaEpisode? = null): List<VideoVariant> {
+        val targetEpisode = episode ?: parsedEpisodes().firstOrNull()
+        val explicit = targetEpisode?.variants?.takeIf { it.isNotEmpty() } ?: variants
+        val rawUrl = targetEpisode?.videoUrl?.ifBlank { videoUrl } ?: videoUrl
+        val duration = (targetEpisode?.durationMinutes ?: durationMinutes.toInt()).coerceAtLeast(1)
+        return MuxMediaHelper.buildQualityVariants(
+            rawUrl = rawUrl,
+            durationMinutes = duration,
+            explicitVariants = explicit
         )
     }
 }
@@ -160,8 +220,7 @@ data class UpcomingRelease(
     val releaseDateLabel: String,
     val studioName: String,
     val posterUrl: String,
-    val trailerUrl: String,
-    val requiredPlan: SubscriptionPlan = SubscriptionPlan.FREE
+    val trailerUrl: String
 )
 
 data class MediaReview(
@@ -180,17 +239,11 @@ data class UserAccount(
     val email: String = "compte@faso.cinema",
     val accountRole: String = AccountRole.NORMAL.name,
     val cinemaName: String = "Ciné Faso",
-    val subscriptionPlan: String = SubscriptionPlan.FREE.name,
-    val subscriptionStatus: String = "ACTIVE",
-    val paymentMethod: String = PaymentMethod.NONE.name,
     val favoriteGenres: List<String> = listOf("Drame", "Action", "Shonen"),
-    val subscriptionRenewsAtMillis: Long = 0L,
     val downloadQuality: String = DownloadQuality.STANDARD.name,
     val wifiOnlyDownloads: Boolean = false
 ) {
     fun roleEnum(): AccountRole = AccountRole.fromRaw(accountRole)
-    fun planEnum(): SubscriptionPlan = SubscriptionPlan.fromRaw(subscriptionPlan)
-    fun paymentEnum(): PaymentMethod = PaymentMethod.fromRaw(paymentMethod)
     fun downloadQualityEnum(): DownloadQuality = DownloadQuality.fromRaw(downloadQuality)
 }
 

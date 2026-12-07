@@ -23,8 +23,8 @@ object ReminderNotificationHelper {
             ).apply {
                 description = "Rappels pour les prochaines sorties Films, Séries et Manga"
             }
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(channel)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.createNotificationChannel(channel)
         }
     }
 

@@ -153,11 +153,14 @@
         "posterUrl": { "type": "string" },
         "backdropUrl": { "type": "string" },
         "videoUrl": { "type": "string" },
+        "trailerUrl": { "type": "string" },
         "requiredPlan": { "type": "string", "enum": ["FREE", "ESSENTIAL", "VIP"] },
+        "collectionTag": { "type": "string" },
         "rating": { "type": "number" },
         "viewsCount": { "type": "integer" },
         "downloadsCount": { "type": "integer" },
         "featured": { "type": "boolean" },
+        "variants": { "type": "array" },
         "episodes": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -186,6 +189,61 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WatchPartyRoom": {
+      "title": "WatchPartyRoom",
+      "description": "Synchronized watch party room with invite code, playback sync state, and member list.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "mediaTitle": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "episodeNumber": { "type": "integer" },
+        "playing": { "type": "boolean" },
+        "positionMs": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "mediaId",
+        "mediaTitle",
+        "episodeNumber",
+        "playing",
+        "positionMs",
+        "active",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchPartyMessage": {
+      "title": "WatchPartyMessage",
+      "description": "Live chat message inside a Watch Party room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId",
+        "senderUid",
+        "senderName",
+        "text",
+        "memberUids",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -208,6 +266,14 @@
     "/catalog/{mediaId}": {
       "schema": { "$ref": "#/entities/CatalogMedia" },
       "description": "Shared streaming catalog published by Cinema accounts"
+    },
+    "/watchParties/{roomId}": {
+      "schema": { "$ref": "#/entities/WatchPartyRoom" },
+      "description": "Watch Party synchronized viewing rooms"
+    },
+    "/watchParties/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/WatchPartyMessage" },
+      "description": "Watch Party live chat messages"
     }
   }
 }

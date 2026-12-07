@@ -58,13 +58,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.catalog.CuratedCatalog
+import com.example.data.local.OfflineDownloadEntity
 import com.example.data.model.AccountRole
 import com.example.data.model.CatalogMedia
-import com.example.data.model.PaymentMethod
-import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UserAccount
 import com.example.data.model.ViewerProfile
 import com.example.data.model.WatchHistoryEntry
+import com.example.ui.components.BilanCineStatsCard
+import com.example.ui.components.CloudSyncAccountCard
 import com.example.ui.theme.CinemaGold
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.EmeraldOffline
@@ -74,20 +75,26 @@ import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.google.firebase.auth.FirebaseUser
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileAndSubscriptionScreen(
     userAccount: UserAccount?,
+    firebaseUser: FirebaseUser? = null,
+    isAuthLoading: Boolean = false,
     profiles: List<ViewerProfile>,
     activeProfileId: String,
     watchlistItems: List<CatalogMedia>,
     watchHistory: List<WatchHistoryEntry>,
+    downloads: List<OfflineDownloadEntity> = emptyList(),
+    catalog: List<CatalogMedia> = emptyList(),
+    mangaTitlesStarted: Int = 0,
     completedDownloadsCount: Int,
-    isActionLoading: Boolean,
+    onSignInGoogle: () -> Unit = {},
+    onSignOutGoogle: () -> Unit = {},
     onUpdateDisplayName: (String) -> Unit,
     onUpdateRole: (AccountRole, String) -> Unit,
-    onUpdateSubscription: (SubscriptionPlan, PaymentMethod) -> Unit,
     onToggleFavoriteGenre: (String, List<String>) -> Unit,
     onSaveSubProfile: (String?, String, Boolean, String, String) -> Unit,
     onDeleteSubProfile: (String) -> Unit,
@@ -95,14 +102,9 @@ fun ProfileAndSubscriptionScreen(
     onSelectMedia: (CatalogMedia) -> Unit
 ) {
     val currentRole = userAccount?.roleEnum() ?: AccountRole.NORMAL
-    val currentPlan = userAccount?.planEnum() ?: SubscriptionPlan.FREE
     val favoriteGenres = userAccount?.favoriteGenres ?: emptyList()
+    val maxFreeProfiles = 5
 
-    var selectedPayment by remember(userAccount?.paymentMethod) {
-        mutableStateOf(
-            userAccount?.paymentEnum()?.takeIf { it != PaymentMethod.NONE } ?: PaymentMethod.ORANGE_MONEY
-        )
-    }
     var cinemaStudioName by remember(userAccount?.cinemaName) {
         mutableStateOf(userAccount?.cinemaName?.ifBlank { "Ciné Faso" } ?: "Ciné Faso")
     }
@@ -177,7 +179,7 @@ fun ProfileAndSubscriptionScreen(
                                 }
                                 Surface(color = EmeraldOffline.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
                                     Text(
-                                        text = currentPlan.title,
+                                        text = "100% Gratuit",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = EmeraldOffline,
                                         fontWeight = FontWeight.Bold,
@@ -194,6 +196,16 @@ fun ProfileAndSubscriptionScreen(
             }
         }
 
+        // Google Sign-In & Cloud Sync Card
+        item {
+            CloudSyncAccountCard(
+                firebaseUser = firebaseUser,
+                isLoading = isAuthLoading,
+                onSignIn = onSignInGoogle,
+                onSignOut = onSignOutGoogle
+            )
+        }
+
         // Viewer Stats Row
         item {
             Row(
@@ -205,6 +217,16 @@ fun ProfileAndSubscriptionScreen(
                 ProfileStatBox("Hors-ligne", "$completedDownloadsCount", EmeraldOffline, Modifier.weight(1f))
                 ProfileStatBox("Ma Liste", "${watchlistItems.size}", TextPrimary, Modifier.weight(1f))
             }
+        }
+
+        // Personal Insights ("Mon Bilan Ciné")
+        item {
+            BilanCineStatsCard(
+                watchHistory = watchHistory,
+                downloads = downloads,
+                catalog = catalog,
+                mangaTitlesStarted = mangaTitlesStarted
+            )
         }
 
         // Account Style Switcher (Compte Normal vs Compte Cinéma)
@@ -275,10 +297,10 @@ fun ProfileAndSubscriptionScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SectionBlockTitle("Profils Sécurisés (${profiles.size}/${currentPlan.maxProfiles})", Icons.Filled.Security)
+                SectionBlockTitle("Profils Sécurisés (${profiles.size}/$maxFreeProfiles)", Icons.Filled.Security)
                 TextButton(
                     onClick = { showCreateSubProfile = true },
-                    enabled = profiles.size < currentPlan.maxProfiles
+                    enabled = profiles.size < maxFreeProfiles
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -344,77 +366,29 @@ fun ProfileAndSubscriptionScreen(
             }
         }
 
-        // Monthly Subscriptions
+        // Free Access Banner (No payment plans required)
         item {
-            SectionBlockTitle("Abonnements Mensuels", Icons.Filled.WorkspacePremium)
+            SectionBlockTitle("Accès Faso.cinema", Icons.Filled.WorkspacePremium)
             Spacer(Modifier.height(8.dp))
-
-            Text("Mode de paiement mensuel :", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 6.dp)
+            Surface(
+                color = EmeraldOffline.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, EmeraldOffline.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
             ) {
-                listOf(PaymentMethod.ORANGE_MONEY, PaymentMethod.MOOV_MONEY, PaymentMethod.CARD).forEach { method ->
-                    FilterChip(
-                        selected = selectedPayment == method,
-                        onClick = { selectedPayment = method },
-                        label = { Text(method.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = ObsidianCard,
-                            selectedContainerColor = CinemaGold.copy(alpha = 0.25f),
-                            selectedLabelColor = CinemaGold
-                        )
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "100% Gratuit pour le moment",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = EmeraldOffline,
+                        fontWeight = FontWeight.Bold
                     )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SubscriptionPlan.entries.forEach { plan ->
-                    val isCurrent = currentPlan == plan
-                    Surface(
-                        color = if (isCurrent) CinemaGold.copy(alpha = 0.14f) else ObsidianCard,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, if (isCurrent) CinemaGold else OutlineSubtle, RoundedCornerShape(16.dp))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${plan.title} — ${plan.priceLabel}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (plan == SubscriptionPlan.VIP) CinemaGold else TextPrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${plan.qualityLabel} • ${plan.maxProfiles} profil(s)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = {
-                                    onUpdateSubscription(
-                                        plan,
-                                        if (plan == SubscriptionPlan.FREE) PaymentMethod.NONE else selectedPayment
-                                    )
-                                },
-                                enabled = !isCurrent && !isActionLoading,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isCurrent) EmeraldOffline else CrimsonPrimary
-                                ),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("subscribe_${plan.name.lowercase()}")
-                            ) {
-                                Text(if (isCurrent) "Actif" else "Choisir")
-                            }
-                        }
-                    }
+                    Text(
+                        text = "Profitez de tous les films, séries, mangas, téléchargements hors-ligne illimités et jusqu'à $maxFreeProfiles profils sécurisés sans aucun abonnement payant.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
                 }
             }
         }
