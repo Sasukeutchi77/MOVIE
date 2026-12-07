@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Faso.cinema</string>
+    <string name="tagline">Films, Séries &amp; Mangas en streaming et hors-ligne</string>
+    <string name="sign_in_google">Continuer avec Google</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_explore">Catalogue</string>
+    <string name="nav_offline">Hors-ligne</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_profile">Profil</string>
+    <string name="action_watch">Regarder</string>
+    <string name="action_download">Télécharger</string>
+    <string name="action_my_list">Ma Liste</string>
+    <string name="offline_mode_label">Mode Hors-Ligne</string>
+</resources>

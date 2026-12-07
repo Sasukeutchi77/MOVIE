@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isCinemaAccount() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountRole == 'CINEMA';
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.accountRole in ['NORMAL', 'CINEMA'] &&
+        (!('cinemaName' in data) || (data.cinemaName is string && data.cinemaName.size() <= 80)) &&
+        data.subscriptionPlan in ['FREE', 'ESSENTIAL', 'VIP'] &&
+        data.subscriptionStatus in ['ACTIVE', 'INACTIVE'] &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['NONE', 'ORANGE_MONEY', 'MOOV_MONEY', 'CARD']) &&
+        data.favoriteGenres is list && data.favoriteGenres.size() <= 10 &&
+        (data.favoriteGenres.size() == 0 || data.favoriteGenres[0] is string) &&
+        (!('subscriptionRenewsAt' in data) || data.subscriptionRenewsAt is timestamp);
+    }
+
+    function isValidViewerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+        data.kidsProfile is bool &&
+        data.avatarColorHex is string && data.avatarColorHex.size() >= 4 && data.avatarColorHex.size() <= 12 &&
+        (!('pinCode' in data) || (data.pinCode is string && data.pinCode.size() <= 8));
+    }
+
+    function isValidWatchHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.section in ['FILMS', 'SERIES', 'MANGA'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+        data.genres is list && data.genres.size() <= 8 &&
+        (data.genres.size() == 0 || data.genres[0] is string) &&
+        data.progressSeconds is int && data.progressSeconds >= 0 && data.progressSeconds <= 86400 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.liked is bool &&
+        data.episodeNumber is int && data.episodeNumber >= 0 && data.episodeNumber <= 5000;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.section in ['FILMS', 'SERIES', 'MANGA'];
+    }
+
+    function isValidCatalogItem(data) {
+      return data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+        data.visibility == 'PUBLIC' &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.synopsis is string && data.synopsis.size() >= 10 && data.synopsis.size() <= 1200 &&
+        data.section in ['FILMS', 'SERIES', 'MANGA'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+        data.genres is list && data.genres.size() >= 1 && data.genres.size() <= 8 &&
+        data.genres[0] is string &&
+        data.releaseYear is int && data.releaseYear >= 1950 && data.releaseYear <= 2035 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        data.maturityRating in ['TP', '+12', '+16', '+18'] &&
+        data.posterUrl is string && data.posterUrl.size() <= 500 &&
+        data.backdropUrl is string && data.backdropUrl.size() <= 500 &&
+        data.videoUrl is string && data.videoUrl.size() >= 5 && data.videoUrl.size() <= 500 &&
+        data.requiredPlan in ['FREE', 'ESSENTIAL', 'VIP'] &&
+        data.rating is number && data.rating >= 0.0 && data.rating <= 10.0 &&
+        data.viewsCount is int && data.viewsCount >= 0 &&
+        data.downloadsCount is int && data.downloadsCount >= 0 &&
+        data.featured is bool &&
+        data.episodes is list && data.episodes.size() <= 30;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Account (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'accountRole', 'subscriptionPlan',
+          'subscriptionStatus', 'favoriteGenres', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'accountRole', 'cinemaName',
+          'subscriptionPlan', 'subscriptionStatus', 'paymentMethod',
+          'favoriteGenres', 'subscriptionRenewsAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserAccount(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'accountRole', 'cinemaName',
+          'subscriptionPlan', 'subscriptionStatus', 'paymentMethod',
+          'favoriteGenres', 'subscriptionRenewsAt', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Sub-Profiles under user
+      match /profiles/{profileId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(profileId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'kidsProfile', 'avatarColorHex', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'kidsProfile', 'avatarColorHex', 'pinCode', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidViewerProfile(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(profileId) &&
+          isValidViewerProfile(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'kidsProfile', 'avatarColorHex', 'pinCode', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // 3. Watch History & Recommendation Signals
+      match /watchHistory/{mediaId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(mediaId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().mediaId == mediaId &&
+          incoming().keys().hasAll([
+            'userId', 'mediaId', 'title', 'section', 'category', 'genres',
+            'progressSeconds', 'durationSeconds', 'liked', 'episodeNumber',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'mediaId', 'title', 'section', 'category', 'genres',
+            'progressSeconds', 'durationSeconds', 'liked', 'episodeNumber',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidWatchHistory(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(mediaId) &&
+          isValidWatchHistory(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().mediaId == existing().mediaId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'section', 'category', 'genres', 'progressSeconds',
+            'durationSeconds', 'liked', 'episodeNumber', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(mediaId);
+      }
+
+      // 4. User Watchlist (Ma Liste)
+      match /watchlist/{mediaId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(mediaId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().mediaId == mediaId &&
+          incoming().keys().hasAll(['userId', 'mediaId', 'title', 'section', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'mediaId', 'title', 'section', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidWatchlistItem(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(mediaId) &&
+          isValidWatchlistItem(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().mediaId == existing().mediaId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'section', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(mediaId);
+      }
+    }
+
+    // 5. Shared Streaming Catalog (Published by CINEMA accounts)
+    match /catalog/{mediaId} {
+      allow get: if isSignedIn() && isValidId(mediaId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+        isValidId(mediaId) &&
+        isValidCatalogItem(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().viewsCount == 0 &&
+        incoming().downloadsCount == 0 &&
+        incoming().keys().hasAll([
+          'creatorId', 'creatorName', 'visibility', 'title', 'synopsis', 'section',
+          'category', 'genres', 'releaseYear', 'durationMinutes', 'maturityRating',
+          'posterUrl', 'backdropUrl', 'videoUrl', 'requiredPlan', 'rating',
+          'viewsCount', 'downloadsCount', 'featured', 'episodes', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'creatorId', 'creatorName', 'visibility', 'title', 'synopsis', 'section',
+          'category', 'genres', 'releaseYear', 'durationMinutes', 'maturityRating',
+          'posterUrl', 'backdropUrl', 'videoUrl', 'requiredPlan', 'rating',
+          'viewsCount', 'downloadsCount', 'featured', 'episodes', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isCinemaAccount();
+
+      allow update: if isSignedIn() &&
+        isValidId(mediaId) &&
+        isValidCatalogItem(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().visibility == existing().visibility &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+          // Action 1: Creator (CINEMA account) updates metadata
+          (
+            existing().creatorId == request.auth.uid &&
+            isCinemaAccount() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'creatorName', 'title', 'synopsis', 'section', 'category', 'genres',
+              'releaseYear', 'durationMinutes', 'maturityRating', 'posterUrl',
+              'backdropUrl', 'videoUrl', 'requiredPlan', 'featured', 'episodes', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Viewer increments view count by 1
+          (
+            incoming().viewsCount == existing().viewsCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt'])
+          ) ||
+          // Action 3: Viewer increments download count by 1
+          (
+            incoming().downloadsCount == existing().downloadsCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        isValidId(mediaId) &&
+        existing().creatorId == request.auth.uid &&
+        isCinemaAccount();
+    }
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "User account profile storing role (NORMAL or CINEMA), monthly subscription tier, and personalized genre preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Private user email"
+        },
+        "accountRole": {
+          "type": "string",
+          "enum": ["NORMAL", "CINEMA"],
+          "description": "NORMAL viewer account or CINEMA publisher account"
+        },
+        "cinemaName": {
+          "type": "string",
+          "description": "Studio or cinema brand name for CINEMA accounts"
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["FREE", "ESSENTIAL", "VIP"],
+          "description": "Active monthly subscription tier"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE"],
+          "description": "Subscription billing status"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["NONE", "ORANGE_MONEY", "MOOV_MONEY", "CARD"],
+          "description": "Selected payment method for monthly subscription"
+        },
+        "favoriteGenres": {
+          "type": "array",
+          "description": "Preferred genres used for personalized recommendations"
+        },
+        "subscriptionRenewsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Next monthly renewal timestamp"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "accountRole",
+        "subscriptionPlan",
+        "subscriptionStatus",
+        "favoriteGenres",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ViewerProfile": {
+      "title": "ViewerProfile",
+      "description": "Sub-profile under a user account supporting kids mode and optional 4-digit security PIN.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "kidsProfile": { "type": "boolean" },
+        "avatarColorHex": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "kidsProfile", "avatarColorHex", "createdAt", "updatedAt"]
+    },
+    "WatchHistoryEntry": {
+      "title": "WatchHistoryEntry",
+      "description": "Playback progress and like signal for personalized recommendations and Continue Watching.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "title": { "type": "string" },
+        "section": { "type": "string", "enum": ["FILMS", "SERIES", "MANGA"] },
+        "category": { "type": "string" },
+        "genres": { "type": "array" },
+        "progressSeconds": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "liked": { "type": "boolean" },
+        "episodeNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "mediaId",
+        "title",
+        "section",
+        "category",
+        "genres",
+        "progressSeconds",
+        "durationSeconds",
+        "liked",
+        "episodeNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchlistEntry": {
+      "title": "WatchlistEntry",
+      "description": "User saved title in Ma Liste.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "title": { "type": "string" },
+        "section": { "type": "string", "enum": ["FILMS", "SERIES", "MANGA"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mediaId", "title", "section", "createdAt", "updatedAt"]
+    },
+    "CatalogMedia": {
+      "title": "CatalogMedia",
+      "description": "Movie, Series, or Manga/Anime published by a CINEMA account.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "title": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "section": { "type": "string", "enum": ["FILMS", "SERIES", "MANGA"] },
+        "category": { "type": "string" },
+        "genres": { "type": "array" },
+        "releaseYear": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "maturityRating": { "type": "string", "enum": ["TP", "+12", "+16", "+18"] },
+        "posterUrl": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "requiredPlan": { "type": "string", "enum": ["FREE", "ESSENTIAL", "VIP"] },
+        "rating": { "type": "number" },
+        "viewsCount": { "type": "integer" },
+        "downloadsCount": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "episodes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "creatorId",
+        "creatorName",
+        "visibility",
+        "title",
+        "synopsis",
+        "section",
+        "category",
+        "genres",
+        "releaseYear",
+        "durationMinutes",
+        "maturityRating",
+        "posterUrl",
+        "backdropUrl",
+        "videoUrl",
+        "requiredPlan",
+        "rating",
+        "viewsCount",
+        "downloadsCount",
+        "featured",
+        "episodes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profile, role, subscription, and genre preferences"
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ViewerProfile" },
+      "description": "Viewer sub-profiles with optional PIN protection"
+    },
+    "/users/{userId}/watchHistory/{mediaId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryEntry" },
+      "description": "User playback progress and recommendation signals"
+    },
+    "/users/{userId}/watchlist/{mediaId}": {
+      "schema": { "$ref": "#/entities/WatchlistEntry" },
+      "description": "User saved watchlist items"
+    },
+    "/catalog/{mediaId}": {
+      "schema": { "$ref": "#/entities/CatalogMedia" },
+      "description": "Shared streaming catalog published by Cinema accounts"
+    }
+  }
+}
