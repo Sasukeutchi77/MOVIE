@@ -52,8 +52,8 @@ jobs:
           fi
           echo "Using sdkmanager: $SDKMANAGER"
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
           if [ ! -f "$SDK_DIR/platforms/android-36.1/android.jar" ]; then
             echo "ERREUR: platforms/android-36.1/android.jar introuvable dans $SDK_DIR"
@@ -65,12 +65,6 @@ jobs:
             ls -la "$SDK_DIR/build-tools" || true
             exit 1
           fi
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: wrapper
-          cache-provider: basic
 
       - name: Prepare debug keystore and gradlew
         run: |
@@ -92,15 +86,16 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK & Run Unit Tests
+      - name: Build Debug APK
         run: |
           set -o pipefail
           GRADLE_CMD="gradle"
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             GRADLE_CMD="./gradlew"
           fi
-          "$GRADLE_CMD" :app:assembleDebug :app:testDebugUnitTest \
+          "$GRADLE_CMD" :app:assembleDebug \
             "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
+            -Dkotlin.compiler.execution.strategy=daemon \
             -Dorg.gradle.workers.max=2 \
             --no-daemon \
             --no-build-cache \
@@ -108,27 +103,42 @@ jobs:
             --console=plain \
             --stacktrace 2>&1 | tee gradle-build.log
 
+      - name: Run Unit Tests
+        run: |
+          set -o pipefail
+          GRADLE_CMD="gradle"
+          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            GRADLE_CMD="./gradlew"
+          fi
+          "$GRADLE_CMD" :app:testDebugUnitTest \
+            "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
+            -Dkotlin.compiler.execution.strategy=daemon \
+            -Dorg.gradle.workers.max=2 \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache \
+            --console=plain \
+            --stacktrace 2>&1 | tee gradle-test.log
+
       - name: Print Failure Diagnostics
         if: failure()
         run: |
-          if [ -f gradle-build.log ]; then
-            echo "=== KEY ERRORS & FAILURE SUMMARY ==="
-            grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-build.log | head -n 60 || true
-            echo "=== FAILURE BLOCK (HEAD) ==="
-            awk '/^FAILURE: Build failed/,0' gradle-build.log | head -n 90 || true
-            echo "=== LAST 40 LINES OF GRADLE LOG ==="
-            tail -n 40 gradle-build.log || true
-            {
-              echo "### Résumé de l'erreur Gradle"
-              echo '```text'
-              grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-build.log | head -n 40 || true
-              echo "---"
-              awk '/^FAILURE: Build failed/,0' gradle-build.log | head -n 70 || true
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Aucun fichier gradle-build.log trouvé."
-          fi
+          for LOG_FILE in gradle-build.log gradle-test.log; do
+            if [ -f "$LOG_FILE" ]; then
+              echo "=== [$LOG_FILE] KEY ERRORS & FAILURE SUMMARY ==="
+              grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" "$LOG_FILE" | head -n 60 || true
+              echo "=== [$LOG_FILE] FAILURE BLOCK (HEAD) ==="
+              awk '/^FAILURE: Build failed/,0' "$LOG_FILE" | head -n 90 || true
+              {
+                echo "### Résumé de l'erreur Gradle ($LOG_FILE)"
+                echo '```text'
+                grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" "$LOG_FILE" | head -n 40 || true
+                echo "---"
+                awk '/^FAILURE: Build failed/,0' "$LOG_FILE" | head -n 70 || true
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
       - name: Upload Failure Logs & Test Reports
         if: failure()
@@ -137,6 +147,7 @@ jobs:
           name: ci-failure-diagnostics
           path: |
             gradle-build.log
+            gradle-test.log
             app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 
@@ -177,15 +188,9 @@ jobs:
             SDKMANAGER="$(command -v sdkmanager || true)"
           fi
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: wrapper
-          cache-provider: basic
 
       - name: Validate release signing secrets & decode keystore
         env:
@@ -216,6 +221,7 @@ jobs:
           fi
           "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
             "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
+            -Dkotlin.compiler.execution.strategy=daemon \
             -Dorg.gradle.workers.max=2 \
             --no-daemon \
             --no-build-cache \

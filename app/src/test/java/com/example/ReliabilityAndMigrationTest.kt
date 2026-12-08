@@ -418,6 +418,8 @@ class ReliabilityAndMigrationTest {
         assertNotNull(saved)
         assertEquals(45L, saved?.progressSeconds)
         viewModel.viewModelScope.cancel()
+        offlineManager.shutdown()
+        Thread.sleep(100L)
     }
 
     private fun sampleDownload(key: String, status: DownloadStatus) = OfflineDownloadEntity(
