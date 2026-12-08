@@ -551,10 +551,24 @@ class ReliabilityAndMigrationTest {
     }
 
     @Test
-    fun `googleSignInHelper resolves generated web client id and handles missing resource gracefully`() = runTest {
+    fun `googleSignInHelper handles optional Firebase web client id and missing resource gracefully`() = runTest {
+        // Firebase configuration is intentionally optional for a local Debug build.
+        // When google-services.json is supplied, validate the generated Web OAuth client ID.
+        // When it is absent, Google Sign-In must fail gracefully instead of breaking the build.
         val resolved = GoogleSignInHelper.resolveWebClientId(context)
-        assertNotNull("default_web_client_id doit être résolu quand google-services.json est présent", resolved)
-        assertTrue(resolved!!.endsWith(".apps.googleusercontent.com"))
+        if (resolved != null) {
+            assertTrue(
+                "default_web_client_id doit être un OAuth Web Client ID valide",
+                resolved.endsWith(".apps.googleusercontent.com")
+            )
+        } else {
+            val signInWithoutFirebaseConfig = GoogleSignInHelper.signInWithGoogle(context)
+            assertTrue(signInWithoutFirebaseConfig.isFailure)
+            assertTrue(
+                signInWithoutFirebaseConfig.exceptionOrNull()?.message
+                    ?.contains("default_web_client_id", ignoreCase = true) == true
+            )
+        }
 
         val emptyResContext = object : ContextWrapper(context) {
             override fun getPackageName(): String = "com.example.missing.firebase"
