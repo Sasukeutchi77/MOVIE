@@ -86,6 +86,64 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Restore & Validate Firebase configuration (google-services.json)
+        id: firebase_config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          TARGET_FILE="app/google-services.json"
+          if [ ! -f "$TARGET_FILE" ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > "$TARGET_FILE"
+              echo "Restauré $TARGET_FILE depuis le secret GOOGLE_SERVICES_JSON."
+            elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > "$TARGET_FILE"
+              echo "Restauré $TARGET_FILE depuis le secret GOOGLE_SERVICES_JSON_BASE64."
+            fi
+          else
+            echo "$TARGET_FILE déjà présent dans le workspace."
+          fi
+
+          if [ -f "$TARGET_FILE" ]; then
+            python3 - "$TARGET_FILE" <<'PY'
+          import json, sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          clients = data.get("client", [])
+          pkg = "com.aistudio.fasocinema.kfmzqr"
+          matched = [
+              c for c in clients
+              if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == pkg
+          ]
+          if not matched:
+              print(f"ERREUR: {path} ne contient aucun client Android pour le package {pkg}.", file=sys.stderr)
+              sys.exit(1)
+          web_clients = [
+              oc.get("client_id", "")
+              for c in matched
+              for oc in c.get("oauth_client", [])
+              if oc.get("client_type") == 3
+          ]
+          print(f"Firebase project_id: {data.get('project_info', {}).get('project_id', 'unknown')}")
+          print(f"Android client package vérifié: {pkg}")
+          if not web_clients:
+              print("::warning::Aucun oauth_client de type 3 (Web Client ID) trouvé dans google-services.json ; Google Sign-In risque de ne pas générer default_web_client_id.")
+          else:
+              print("Web OAuth Client ID (type 3) détecté.")
+          PY
+            echo "firebase_configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::app/google-services.json absent (ajoutez le secret GOOGLE_SERVICES_JSON ou GOOGLE_SERVICES_JSON_BASE64 dans Settings > Secrets and variables > Actions pour activer Google Sign-In / Firebase dans l'APK CI)."
+            {
+              echo "### Configuration Firebase absente dans CI"
+              echo "- \`app/google-services.json\` est absent du dépôt et aucun secret \`GOOGLE_SERVICES_JSON\` / \`GOOGLE_SERVICES_JSON_BASE64\` n'est configuré."
+              echo "- L'APK Debug compile sans erreur grâce au repli sécurisé, mais Google Sign-In nécessitera d'ajouter \`GOOGLE_SERVICES_JSON\` dans **Settings > Secrets and variables > Actions**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "firebase_configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build Debug APK
         id: build_debug
         run: |
@@ -103,6 +161,21 @@ jobs:
             --no-configuration-cache \
             --console=plain \
             --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Verify generated Firebase resources & Debug APK
+        run: |
+          GENERATED_VALUES="app/build/generated/res/processDebugGoogleServices/values/values.xml"
+          if [ -f "$GENERATED_VALUES" ]; then
+            echo "Ressources Google Services générées : $GENERATED_VALUES"
+            if grep -q 'name="default_web_client_id"' "$GENERATED_VALUES"; then
+              echo "default_web_client_id généré avec succès."
+            else
+              echo "::warning::values.xml généré mais default_web_client_id absent (vérifiez les oauth_client client_type=3 dans google-services.json)."
+            fi
+          else
+            echo "Aucune ressource processDebugGoogleServices générée (google-services.json absent)."
+          fi
+          ls -lh app/build/outputs/apk/debug/*.apk
 
       - name: Run Unit Tests
         run: |
@@ -214,6 +287,24 @@ jobs:
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > my-upload-key.jks
+
+      - name: Restore & Validate Firebase configuration (google-services.json) for Release
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          TARGET_FILE="app/google-services.json"
+          if [ ! -f "$TARGET_FILE" ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > "$TARGET_FILE"
+            elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > "$TARGET_FILE"
+            fi
+          fi
+          if [ ! -f "$TARGET_FILE" ]; then
+            echo "ERREUR: app/google-services.json requis pour un build Release (ajoutez le secret GOOGLE_SERVICES_JSON ou GOOGLE_SERVICES_JSON_BASE64)."
+            exit 1
+          fi
 
       - name: Build Release APK and Bundle (AAB)
         env:

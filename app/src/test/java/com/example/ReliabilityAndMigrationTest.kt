@@ -1,6 +1,8 @@
 package com.example
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -12,6 +14,7 @@ import com.example.data.local.OfflineDownloadEntity
 import com.example.data.local.OfflineDownloadManager
 import com.example.data.model.CatalogMedia
 import com.example.data.model.DownloadQuality
+import com.example.data.remote.GoogleSignInHelper
 import com.example.data.model.MangaChapter
 import com.example.data.model.MangaPage
 import com.example.data.model.MediaEpisode
@@ -545,6 +548,24 @@ class ReliabilityAndMigrationTest {
         viewModel.viewModelScope.cancel()
         offlineManager.shutdown()
         Thread.sleep(100L)
+    }
+
+    @Test
+    fun `googleSignInHelper resolves generated web client id and handles missing resource gracefully`() = runTest {
+        val resolved = GoogleSignInHelper.resolveWebClientId(context)
+        assertNotNull("default_web_client_id doit être résolu quand google-services.json est présent", resolved)
+        assertTrue(resolved!!.endsWith(".apps.googleusercontent.com"))
+
+        val emptyResContext = object : ContextWrapper(context) {
+            override fun getPackageName(): String = "com.example.missing.firebase"
+            override fun getResources(): Resources = super.getResources()
+        }
+        assertNull(GoogleSignInHelper.resolveWebClientId(emptyResContext))
+        val signInResult = GoogleSignInHelper.signInWithGoogle(emptyResContext)
+        assertTrue(signInResult.isFailure)
+        assertTrue(
+            signInResult.exceptionOrNull()?.message?.contains("default_web_client_id", ignoreCase = true) == true
+        )
     }
 
     private fun sampleDownload(key: String, status: DownloadStatus) = OfflineDownloadEntity(

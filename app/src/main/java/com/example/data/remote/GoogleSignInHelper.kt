@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
@@ -8,7 +9,6 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -27,6 +27,19 @@ import kotlinx.coroutines.withContext
 
 object GoogleSignInHelper {
     private const val TAG = "GoogleSignInHelper"
+
+    @SuppressLint("DiscouragedApi")
+    internal fun resolveWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId == 0) return null
+        return runCatching { context.getString(resId).trim() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+    }
 
     fun currentUser(): FirebaseUser? = runCatching { Firebase.auth.currentUser }.getOrNull()
 
@@ -49,7 +62,12 @@ object GoogleSignInHelper {
 
     suspend fun signInWithGoogle(activityContext: Context): Result<FirebaseUser> {
         return try {
-            val webClientId = activityContext.getString(R.string.default_web_client_id)
+            val webClientId = resolveWebClientId(activityContext)
+                ?: return Result.failure(
+                    IllegalStateException(
+                        "Configuration Firebase / Google Sign-In introuvable (default_web_client_id absent : vérifiez google-services.json)."
+                    )
+                )
             val credentialManager = CredentialManager.create(activityContext)
             val option = GetSignInWithGoogleOption.Builder(webClientId).build()
             val request = GetCredentialRequest.Builder()
@@ -86,7 +104,10 @@ object GoogleSignInHelper {
 
     suspend fun attemptSilentSignIn(activityContext: Context): Result<FirebaseUser> {
         return try {
-            val webClientId = activityContext.getString(R.string.default_web_client_id)
+            val webClientId = resolveWebClientId(activityContext)
+                ?: return Result.failure(
+                    IllegalStateException("Configuration Firebase / Google Sign-In manquante (default_web_client_id).")
+                )
             val credentialManager = CredentialManager.create(activityContext)
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(true)
