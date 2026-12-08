@@ -274,6 +274,7 @@ class OfflineDownloadManager(
         activeJobs.remove(downloadKey)?.cancel()
         scope.launch {
             val existing = offlineDao.getDownload(downloadKey)
+            offlineDao.deleteDownload(downloadKey)
             if (existing != null) {
                 val target = File(existing.localFilePath)
                 if (target.isDirectory) {
@@ -282,7 +283,6 @@ class OfflineDownloadManager(
                     target.delete()
                 }
             }
-            offlineDao.deleteDownload(downloadKey)
         }
     }
 
@@ -712,6 +712,12 @@ class OfflineDownloadManager(
         }
         offlineDao.deleteDownload(downloadKey)
         freedBytes
+    }
+
+    fun shutdown() {
+        activeJobs.values.forEach { it.cancel() }
+        activeJobs.clear()
+        scope.coroutineContext[Job]?.cancel()
     }
 
     fun observeNetworkConnected(): Flow<Boolean> = callbackFlow {

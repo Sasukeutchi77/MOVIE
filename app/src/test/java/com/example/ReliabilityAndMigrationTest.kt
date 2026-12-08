@@ -19,11 +19,13 @@ import com.example.data.model.MediaSection
 import com.example.ui.FasoCinemaViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import androidx.lifecycle.viewModelScope
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +74,7 @@ class ReliabilityAndMigrationTest {
 
     @After
     fun tearDown() {
+        offlineManager.shutdown()
         db.close()
         Dispatchers.resetMain()
     }
@@ -371,9 +374,9 @@ class ReliabilityAndMigrationTest {
         )
 
         offlineManager.cancelDownload(key)
-        // Allow IO coroutine on OfflineDownloadManager scope to complete
-        val deadline = System.currentTimeMillis() + 3000L
-        while (chapterDir.exists() && System.currentTimeMillis() < deadline) {
+        // Allow IO coroutine on OfflineDownloadManager scope to complete both directory and DB cleanup
+        val deadline = System.currentTimeMillis() + 5000L
+        while ((chapterDir.exists() || db.offlineDao().getDownload(key) != null) && System.currentTimeMillis() < deadline) {
             Thread.sleep(25L)
         }
         assertFalse("Manga chapter directory should be recursively deleted", chapterDir.exists())
@@ -414,6 +417,7 @@ class ReliabilityAndMigrationTest {
         val saved = db.offlineDao().getWatchHistoryEntry("film_1")
         assertNotNull(saved)
         assertEquals(45L, saved?.progressSeconds)
+        viewModel.viewModelScope.cancel()
     }
 
     private fun sampleDownload(key: String, status: DownloadStatus) = OfflineDownloadEntity(
