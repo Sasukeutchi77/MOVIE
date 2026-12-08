@@ -121,7 +121,7 @@ import com.example.data.local.DownloadStatus
 import com.example.data.local.OfflineDownloadEntity
 import com.example.data.model.CatalogMedia
 import com.example.data.model.DownloadQuality
-import com.example.data.remote.MuxMediaHelper
+import com.example.data.model.VideoVariantHelper
 import com.example.data.remote.WatchPartyMessage
 import com.example.data.remote.WatchPartyRoom
 import com.example.ui.theme.CinemaGold
@@ -258,7 +258,7 @@ fun VideoPlayerScreen(
                 ?.url
                 ?.takeIf { it.isNotBlank() }
             val raw = chosenVariantUrl ?: currentEpisode.videoUrl.ifBlank { media.videoUrl }
-            MuxMediaHelper.resolveStreamUrl(raw).toUri()
+            VideoVariantHelper.resolveStreamUrl(raw).toUri()
         }
     }
 

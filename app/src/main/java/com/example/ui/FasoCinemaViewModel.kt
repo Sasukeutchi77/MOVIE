@@ -21,14 +21,12 @@ import com.example.data.model.RecommendedMedia
 import com.example.data.model.UiState
 import com.example.data.model.UpcomingRelease
 import com.example.data.model.UserAccount
+import com.example.data.model.VideoVariantHelper
 import com.example.data.model.ViewerProfile
 import com.example.data.model.WatchHistoryEntry
 import com.example.data.model.WatchlistEntry
 import com.example.data.remote.FirestoreCloudRepository
 import com.example.data.remote.GoogleSignInHelper
-import com.example.data.remote.MuxApiService
-import com.example.data.remote.MuxAssetSummary
-import com.example.data.remote.MuxMediaHelper
 import com.example.data.remote.WatchPartyMessage
 import com.example.data.remote.WatchPartyRoom
 import com.google.firebase.auth.FirebaseUser
@@ -52,7 +50,6 @@ class FasoCinemaViewModel(
     private val repository: FasoCinemaLocalRepository,
     private val offlineManager: OfflineDownloadManager,
     private val dynamicCatalogRepository: DynamicCatalogRepository,
-    private val muxApiService: MuxApiService = MuxApiService(),
     private val cloudRepository: FirestoreCloudRepository? = null
 ) : ViewModel() {
 
@@ -94,20 +91,6 @@ class FasoCinemaViewModel(
     val deleteWatchedAfterSmartDownload: StateFlow<Boolean> = _deleteWatchedAfterSmartDownload.asStateFlow()
 
     private val smartTriggeredKeys = ConcurrentHashMap.newKeySet<String>()
-
-    val isMuxApiConfigured: Boolean = muxApiService.isConfigured()
-
-    private val _muxAssets = MutableStateFlow<List<MuxAssetSummary>>(emptyList())
-    val muxAssets: StateFlow<List<MuxAssetSummary>> = _muxAssets.asStateFlow()
-
-    private val _isMuxLoading = MutableStateFlow(false)
-    val isMuxLoading: StateFlow<Boolean> = _isMuxLoading.asStateFlow()
-
-    private val _muxUploadStage = MutableStateFlow<String?>(null)
-    val muxUploadStage: StateFlow<String?> = _muxUploadStage.asStateFlow()
-
-    private val _muxUploadProgress = MutableStateFlow<Float?>(null)
-    val muxUploadProgress: StateFlow<Float?> = _muxUploadProgress.asStateFlow()
 
     val firebaseUser: StateFlow<FirebaseUser?> = GoogleSignInHelper.authStateFlow()
         .stateIn(
@@ -274,9 +257,6 @@ class FasoCinemaViewModel(
         viewModelScope.launch {
             repository.ensureInitialized()
             refreshDynamicCatalog(silent = true)
-        }
-        if (isMuxApiConfigured) {
-            refreshMuxAssets(silent = true)
         }
     }
 
@@ -519,7 +499,7 @@ class FasoCinemaViewModel(
             }
             _isActionLoading.value = false
             _statusMessage.value = if (role == AccountRole.CINEMA) {
-                "Compte Cinéma activé ! Vous pouvez héberger sur Mux et publier dans le Studio."
+                "Compte Cinéma activé ! Vous pouvez publier vos œuvres dans le Studio."
             } else {
                 "Compte Normal activé."
             }
@@ -669,7 +649,7 @@ class FasoCinemaViewModel(
         }
 
         val variant = media.variantsFor(episode).firstOrNull { it.qualityEnum() == quality }
-        val estMb = variant?.estimatedSizeMb ?: MuxMediaHelper.estimateSizeMb(episode.durationMinutes, quality)
+        val estMb = variant?.estimatedSizeMb ?: VideoVariantHelper.estimateSizeMb(episode.durationMinutes, quality)
         if (!offlineManager.hasEnoughStorageFor(estMb)) {
             val freeLabel = offlineManager.formatStorageSize(offlineManager.getAvailableStorageBytes())
             _statusMessage.value = "Espace disque insuffisant (~$estMb Mo requis, $freeLabel libres)."
@@ -751,7 +731,7 @@ class FasoCinemaViewModel(
         }
         val totalEstMb = episodesToFetch.sumOf { ep ->
             media.variantsFor(ep).firstOrNull { it.qualityEnum() == quality }?.estimatedSizeMb
-                ?: MuxMediaHelper.estimateSizeMb(ep.durationMinutes, quality)
+                ?: VideoVariantHelper.estimateSizeMb(ep.durationMinutes, quality)
         }
         if (!offlineManager.hasEnoughStorageFor(totalEstMb)) {
             val freeLabel = offlineManager.formatStorageSize(offlineManager.getAvailableStorageBytes())
@@ -823,71 +803,27 @@ class FasoCinemaViewModel(
         }
     }
 
-    fun refreshMuxAssets(silent: Boolean = false) {
-        viewModelScope.launch {
-            _isMuxLoading.value = true
-            val result = muxApiService.fetchReadyAssets()
-            _isMuxLoading.value = false
-            result.onSuccess { list ->
-                _muxAssets.value = list
-                if (!silent) {
-                    _statusMessage.value = "${list.size} vidéo(s) chargée(s) depuis Mux"
-                }
-            }.onFailure { err ->
-                if (!silent) {
-                    _statusMessage.value = err.message ?: "Impossible de charger vos vidéos Mux"
-                }
-            }
-        }
-    }
-
-    fun uploadVideoToMux(
-        context: Context,
-        videoUri: Uri,
-        onUploaded: (MuxAssetSummary) -> Unit
-    ) {
-        viewModelScope.launch {
-            _muxUploadStage.value = "Préparation de l'envoi vers Mux..."
-            _muxUploadProgress.value = 0.02f
-            val result = muxApiService.uploadVideoToMux(context, videoUri) { label, progress ->
-                _muxUploadStage.value = label
-                _muxUploadProgress.value = progress
-            }
-            _muxUploadStage.value = null
-            _muxUploadProgress.value = null
-            result.onSuccess { asset ->
-                _muxAssets.value = listOf(asset) + _muxAssets.value.filterNot { it.assetId == asset.assetId }
-                _statusMessage.value = "Vidéo hébergée sur Mux (${asset.playbackId}) !"
-                onUploaded(asset)
-            }.onFailure { err ->
-                _statusMessage.value = err.message ?: "Échec du téléversement sur Mux"
-            }
-        }
-    }
-
     fun publishCinemaMedia(media: CatalogMedia, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isActionLoading.value = true
-            val resolvedStream = MuxMediaHelper.resolveStreamUrl(media.videoUrl)
-            val resolvedPoster = media.posterUrl.ifBlank {
-                MuxMediaHelper.resolveThumbnailUrl(media.videoUrl).orEmpty()
-            }
+            val resolvedStream = VideoVariantHelper.resolveStreamUrl(media.videoUrl)
+            val resolvedPoster = media.posterUrl.trim()
             val normalizedEpisodes = media.episodes.map { epMap ->
                 val ep = MediaEpisode.fromMap(epMap)
-                val epStream = MuxMediaHelper.resolveStreamUrl(ep.videoUrl.ifBlank { resolvedStream })
+                val epStream = VideoVariantHelper.resolveStreamUrl(ep.videoUrl.ifBlank { resolvedStream })
                 ep.copy(
                     videoUrl = epStream,
-                    variants = MuxMediaHelper.buildQualityVariants(epStream, ep.durationMinutes, ep.variants)
+                    variants = VideoVariantHelper.buildQualityVariants(epStream, ep.durationMinutes, ep.variants)
                 ).toMap()
             }
             val uid = firebaseUser.value?.uid ?: "local_user"
             val normalizedMedia = media.copy(
                 creatorId = uid,
                 videoUrl = resolvedStream,
-                trailerUrl = MuxMediaHelper.resolveStreamUrl(media.trailerUrl.ifBlank { resolvedStream }),
+                trailerUrl = VideoVariantHelper.resolveStreamUrl(media.trailerUrl.ifBlank { resolvedStream }),
                 posterUrl = resolvedPoster,
                 backdropUrl = media.backdropUrl.ifBlank { resolvedPoster },
-                variants = MuxMediaHelper.buildQualityVariants(
+                variants = VideoVariantHelper.buildQualityVariants(
                     resolvedStream,
                     media.durationMinutes.toInt().coerceAtLeast(1),
                     media.variants
@@ -926,14 +862,14 @@ class FasoCinemaViewModel(
             _isActionLoading.value = true
             val existingEpisodes = media.parsedEpisodes()
             val nextNumber = (existingEpisodes.maxOfOrNull { it.number } ?: 0) + 1
-            val resolvedStream = MuxMediaHelper.resolveStreamUrl(rawVideoUrl.ifBlank { media.videoUrl })
+            val resolvedStream = VideoVariantHelper.resolveStreamUrl(rawVideoUrl.ifBlank { media.videoUrl })
             val newEp = MediaEpisode(
                 number = nextNumber,
                 seasonNumber = seasonNumber.coerceAtLeast(1),
                 title = episodeTitle.trim().ifBlank { "Épisode $nextNumber" },
                 durationMinutes = durationMinutes.coerceIn(1, 300),
                 videoUrl = resolvedStream,
-                variants = MuxMediaHelper.buildQualityVariants(resolvedStream, durationMinutes.coerceIn(1, 300)),
+                variants = VideoVariantHelper.buildQualityVariants(resolvedStream, durationMinutes.coerceIn(1, 300)),
                 introStartSec = introStartSec.coerceAtLeast(0),
                 introEndSec = introEndSec.coerceAtLeast(0)
             )

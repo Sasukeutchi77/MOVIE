@@ -522,7 +522,7 @@ fun AddEpisodeDialog(
                 OutlinedTextField(
                     value = videoUrl,
                     onValueChange = { videoUrl = it },
-                    label = { Text("Mux Playback ID ou URL MP4/HLS") },
+                    label = { Text("URL vidéo MP4 ou HLS (.m3u8)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

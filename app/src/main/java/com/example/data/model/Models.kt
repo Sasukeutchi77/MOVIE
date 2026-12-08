@@ -1,11 +1,10 @@
 package com.example.data.model
 
-import com.example.data.remote.MuxMediaHelper
 import kotlinx.serialization.Serializable
 
 enum class AccountRole(val label: String, val subtitle: String) {
     NORMAL("Compte Normal", "Regardez et téléchargez films, séries et mangas gratuitement"),
-    CINEMA("Compte Cinéma", "Hébergez sur Mux et publiez vos films, séries et mangas sur Faso.cinema");
+    CINEMA("Compte Cinéma", "Publiez vos films, séries et mangas sur Faso.cinema");
 
     companion object {
         fun fromRaw(raw: String?): AccountRole =
@@ -203,7 +202,7 @@ data class CatalogMedia(
         val explicit = targetEpisode?.variants?.takeIf { it.isNotEmpty() } ?: variants
         val rawUrl = targetEpisode?.videoUrl?.ifBlank { videoUrl } ?: videoUrl
         val duration = (targetEpisode?.durationMinutes ?: durationMinutes.toInt()).coerceAtLeast(1)
-        return MuxMediaHelper.buildQualityVariants(
+        return VideoVariantHelper.buildQualityVariants(
             rawUrl = rawUrl,
             durationMinutes = duration,
             explicitVariants = explicit

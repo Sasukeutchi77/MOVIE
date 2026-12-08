@@ -63,9 +63,9 @@ def main() -> None:
     parser.add_argument("--year", type=int, default=2026)
     parser.add_argument("--duration", type=int, default=90, help="Durée en minutes")
     parser.add_argument("--poster", default="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg")
-    parser.add_argument("--video-480p", required=True, help="URL .mp4 ou Mux .m3u8 pour 480p")
-    parser.add_argument("--video-720p", default="", help="URL .mp4 ou Mux .m3u8 pour 720p")
-    parser.add_argument("--video-1080p", default="", help="URL .mp4 ou Mux .m3u8 pour 1080p")
+    parser.add_argument("--video-480p", required=True, help="URL .mp4 ou .m3u8 pour 480p")
+    parser.add_argument("--video-720p", default="", help="URL .mp4 ou .m3u8 pour 720p")
+    parser.add_argument("--video-1080p", default="", help="URL .mp4 ou .m3u8 pour 1080p")
     parser.add_argument("--webhook-url", default="", help="Optionnel: endpoint API/Cloud Function pour publier en ligne")
     args = parser.parse_args()
 

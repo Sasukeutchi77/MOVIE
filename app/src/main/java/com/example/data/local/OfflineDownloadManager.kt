@@ -12,7 +12,7 @@ import com.example.data.model.DownloadQuality
 import com.example.data.model.MangaChapter
 import com.example.data.model.MediaEpisode
 import com.example.data.model.VideoVariant
-import com.example.data.remote.MuxMediaHelper
+import com.example.data.model.VideoVariantHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +303,7 @@ class OfflineDownloadManager(
             ?: variants.firstOrNull()
         val rawUrl = chosenVariant?.url?.ifBlank { episode.videoUrl }
             ?: episode.videoUrl.ifBlank { media.videoUrl }
-        val candidateUrls = MuxMediaHelper.candidateDownloadUrls(rawUrl, quality)
+        val candidateUrls = VideoVariantHelper.candidateDownloadUrls(rawUrl)
             .filter { it.startsWith("https://", ignoreCase = true) }
         if (candidateUrls.isEmpty()) {
             onError("Lien vidéo invalide ou non sécurisé (HTTPS requis).")
@@ -311,7 +311,7 @@ class OfflineDownloadManager(
         }
 
         val estimatedMb = chosenVariant?.estimatedSizeMb
-            ?: MuxMediaHelper.estimateSizeMb(episode.durationMinutes, quality)
+            ?: VideoVariantHelper.estimateSizeMb(episode.durationMinutes, quality)
 
         if (!hasEnoughStorageFor(estimatedMb)) {
             val freeLabel = formatStorageSize(getAvailableStorageBytes())

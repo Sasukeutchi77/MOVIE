@@ -29,8 +29,8 @@ Votre serveur JSON, bucket S3/GCS, Firebase Hosting ou API REST doit exposer un 
       "maturityRating": "+12",
       "posterUrl": "https://cdn.exemple.com/posters/ouaga.jpg",
       "backdropUrl": "https://cdn.exemple.com/backdrops/ouaga.jpg",
-      "videoUrl": "https://stream.mux.com/PLAYBACK_ID.m3u8",
-      "trailerUrl": "https://stream.mux.com/TRAILER_ID.m3u8",
+      "videoUrl": "https://cdn.exemple.com/ouaga_720p.mp4",
+      "trailerUrl": "https://cdn.exemple.com/ouaga_trailer.mp4",
       "rating": 9.1,
       "featured": true,
       "variants": [
@@ -61,11 +61,11 @@ Votre serveur JSON, bucket S3/GCS, Firebase Hosting ou API REST doit exposer un 
               "seasonNumber": 1,
               "title": "Épisode 1 : Le Départ",
               "durationMinutes": 45,
-              "videoUrl": "https://stream.mux.com/EP1_PLAYBACK_ID.m3u8",
+              "videoUrl": "https://cdn.exemple.com/gardiens_s1e1_720p.mp4",
               "variants": [
-                { "quality": "480p", "url": "https://stream.mux.com/EP1_PLAYBACK_ID/low.mp4", "estimatedSizeMb": 180, "format": "MP4" },
-                { "quality": "720p", "url": "https://stream.mux.com/EP1_PLAYBACK_ID/medium.mp4", "estimatedSizeMb": 410, "format": "MP4" },
-                { "quality": "1080p", "url": "https://stream.mux.com/EP1_PLAYBACK_ID/highest.mp4", "estimatedSizeMb": 820, "format": "MP4" }
+                { "quality": "480p", "url": "https://cdn.exemple.com/gardiens_s1e1_480p.mp4", "estimatedSizeMb": 180, "format": "MP4" },
+                { "quality": "720p", "url": "https://cdn.exemple.com/gardiens_s1e1_720p.mp4", "estimatedSizeMb": 410, "format": "MP4" },
+                { "quality": "1080p", "url": "https://cdn.exemple.com/gardiens_s1e1_1080p.mp4", "estimatedSizeMb": 820, "format": "MP4" }
               ]
             }
           ]
@@ -96,7 +96,7 @@ Créez une collection Firestore `catalog_media` avec la structure ci-dessus et e
 ## 3. Script d'ajout automatisé (`docs/push_catalog_item.py`)
 
 Utilisez le script Python fourni dans `docs/push_catalog_item.py` pour :
-1. Créer automatiquement un nouvel asset vidéo sur **Mux** (ou attacher des liens `.mp4` 480p/720p/1080p) ;
+1. Créer automatiquement une nouvelle entrée vidéo avec liens `.mp4` ou `.m3u8` `480p`/`720p`/`1080p` ;
 2. Ajouter l'entrée dans votre fichier `catalog.json` (ou l'envoyer vers votre API REST / Cloud Function).
 
 Exemple d'exécution :

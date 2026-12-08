@@ -4,7 +4,7 @@ import com.example.data.catalog.CatalogFeedDto
 import com.example.data.catalog.toDomain
 import com.example.data.model.DownloadQuality
 import com.example.data.model.MediaSection
-import com.example.data.remote.MuxMediaHelper
+import com.example.data.model.VideoVariantHelper
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,9 +46,9 @@ class DynamicCatalogAndVariantTest {
     }
 
     @Test
-    fun `mux helper builds ordered quality variants and resolves sizes`() {
-        val variants = MuxMediaHelper.buildQualityVariants(
-            rawUrl = "https://stream.mux.com/DS00Spx1CV902MCtPj5WknGlR102V5HFkDe.m3u8",
+    fun `variant helper builds ordered quality variants and resolves sizes`() {
+        val variants = VideoVariantHelper.buildQualityVariants(
+            rawUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
             durationMinutes = 95
         )
         assertEquals(3, variants.size)

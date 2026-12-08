@@ -39,10 +39,11 @@ jobs:
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "Using Android SDK at: $SDK_DIR"
+          mkdir -p "$SDK_DIR/licenses"
           SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" || true
           fi
 
       - name: Setup Gradle
@@ -71,29 +72,33 @@ jobs:
             fi
           fi
 
-      - name: Run unit tests
+      - name: Build Debug APK
         run: |
+          set -o pipefail
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:testDebugUnitTest --stacktrace
+            ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee gradle-build.log
           else
-            gradle :app:testDebugUnitTest --stacktrace
+            gradle :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee gradle-build.log
           fi
 
-      - name: Upload Unit Test Reports on Failure
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            ./gradlew :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee -a gradle-build.log
+          else
+            gradle :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee -a gradle-build.log
+          fi
+
+      - name: Upload Failure Logs & Test Reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: unit-test-reports
-          path: app/build/reports/tests/testDebugUnitTest/
+          name: ci-failure-diagnostics
+          path: |
+            gradle-build.log
+            app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
-
-      - name: Build Debug APK
-        run: |
-          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleDebug --stacktrace
-          else
-            gradle :app:assembleDebug --stacktrace
-          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v7
@@ -121,10 +126,11 @@ jobs:
       - name: Accept Android SDK licenses & ensure SDK 36.1
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          mkdir -p "$SDK_DIR/licenses"
           SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" || true
           fi
 
       - name: Setup Gradle
@@ -156,9 +162,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+            ./gradlew :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace
           else
-            gradle :app:assembleRelease :app:bundleRelease --stacktrace
+            gradle :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace
           fi
 
       - name: Upload Release APK & AAB artifacts

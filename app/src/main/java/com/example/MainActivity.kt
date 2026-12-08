@@ -172,10 +172,6 @@ fun FasoCinemaAppShell() {
     val watchPartyMessages by viewModel.watchPartyMessages.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
     val reminderIds by viewModel.reminderIds.collectAsStateWithLifecycle()
-    val muxAssets by viewModel.muxAssets.collectAsStateWithLifecycle()
-    val isMuxLoading by viewModel.isMuxLoading.collectAsStateWithLifecycle()
-    val muxUploadStage by viewModel.muxUploadStage.collectAsStateWithLifecycle()
-    val muxUploadProgress by viewModel.muxUploadProgress.collectAsStateWithLifecycle()
     val isNetworkConnected by viewModel.isNetworkConnected.collectAsStateWithLifecycle()
     val manualOfflineMode by viewModel.manualOfflineMode.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
@@ -259,7 +255,7 @@ fun FasoCinemaAppShell() {
         }
     }
 
-    // 1. Fullscreen Video Player Screen (supports Mux HLS, 480p/720p/1080p switch, PiP, Touch Lock, Gestures, Auto-Next, Watch Party)
+    // 1. Fullscreen Video Player Screen (supports HLS/MP4, 480p/720p/1080p switch, PiP, Touch Lock, Gestures, Auto-Next, Watch Party)
     val activePlay = playingState
     if (activePlay != null) {
         val savedEntry = watchHistory.firstOrNull {
@@ -607,20 +603,11 @@ fun FasoCinemaAppShell() {
                             isActionLoading = isActionLoading,
                             catalogFeedUrl = catalogFeedUrl,
                             catalogSourceName = catalogSourceName,
-                            isMuxApiConfigured = viewModel.isMuxApiConfigured,
-                            muxAssets = muxAssets,
-                            isMuxLoading = isMuxLoading,
-                            muxUploadStage = muxUploadStage,
-                            muxUploadProgress = muxUploadProgress,
                             onSignInGoogle = { activity?.let { viewModel.signInWithGoogle(it) } },
                             onSignOutGoogle = { viewModel.signOutGoogle(context) },
                             onUpdateCatalogFeedUrl = { viewModel.updateCatalogFeedUrl(it) },
                             onImportCatalogJson = { rawJson, onDone ->
                                 viewModel.importCatalogFromJson(rawJson, onDone)
-                            },
-                            onRefreshMuxAssets = { viewModel.refreshMuxAssets() },
-                            onUploadVideoToMux = { uri, onUploaded ->
-                                viewModel.uploadVideoToMux(context, uri, onUploaded)
                             },
                             onActivateCinemaAccount = { studioName ->
                                 viewModel.updateAccountRole(AccountRole.CINEMA, studioName)

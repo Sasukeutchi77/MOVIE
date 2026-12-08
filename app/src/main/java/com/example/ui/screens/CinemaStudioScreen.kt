@@ -1,9 +1,5 @@
 package com.example.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,15 +24,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MovieCreation
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Publish
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -83,8 +76,7 @@ import com.example.data.model.MediaEpisode
 import com.example.data.model.MediaReview
 import com.example.data.model.MediaSection
 import com.example.data.model.UserAccount
-import com.example.data.remote.MuxAssetSummary
-import com.example.data.remote.MuxMediaHelper
+import com.example.data.model.VideoVariantHelper
 import com.example.ui.components.AddEpisodeDialog
 import com.example.ui.components.CloudSyncAccountCard
 import com.example.ui.theme.CinemaGold
@@ -108,17 +100,10 @@ fun CinemaStudioScreen(
     isActionLoading: Boolean,
     catalogFeedUrl: String,
     catalogSourceName: String,
-    isMuxApiConfigured: Boolean,
-    muxAssets: List<MuxAssetSummary>,
-    isMuxLoading: Boolean,
-    muxUploadStage: String?,
-    muxUploadProgress: Float?,
     onSignInGoogle: () -> Unit = {},
     onSignOutGoogle: () -> Unit = {},
     onUpdateCatalogFeedUrl: (String) -> Unit,
     onImportCatalogJson: (String, () -> Unit) -> Unit,
-    onRefreshMuxAssets: () -> Unit,
-    onUploadVideoToMux: (Uri, (MuxAssetSummary) -> Unit) -> Unit,
     onActivateCinemaAccount: (String) -> Unit,
     onPublishMedia: (CatalogMedia, () -> Unit) -> Unit,
     onAddEpisodeToSeries: (CatalogMedia, Int, String, Int, String, Int, Int, () -> Unit) -> Unit = { _, _, _, _, _, _, _, _ -> },
@@ -139,7 +124,6 @@ fun CinemaStudioScreen(
     }
     var showPublishDialog by remember { mutableStateOf(false) }
     var episodeTargetMedia by remember { mutableStateOf<CatalogMedia?>(null) }
-    var preselectedMuxAsset by remember { mutableStateOf<MuxAssetSummary?>(null) }
     var feedUrlInput by remember(catalogFeedUrl) { mutableStateOf(catalogFeedUrl) }
     var showJsonImportDialog by remember { mutableStateOf(false) }
     var showDbGuideDialog by remember { mutableStateOf(false) }
@@ -182,7 +166,7 @@ fun CinemaStudioScreen(
                 ) {
                     Surface(color = CinemaGold, shape = RoundedCornerShape(6.dp)) {
                         Text(
-                            text = "ESPACE CRÉATEUR • HÉBERGEMENT MUX",
+                            text = "ESPACE CRÉATEUR • STUDIO FASO",
                             style = MaterialTheme.typography.labelSmall,
                             color = ObsidianBlack,
                             fontWeight = FontWeight.Bold,
@@ -191,13 +175,13 @@ fun CinemaStudioScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (isCinema) userAccount?.cinemaName?.ifBlank { "Studio Faso.cinema" } ?: "Studio Faso"
+                        text = if (isCinema) userAccount.cinemaName.ifBlank { "Studio Faso.cinema" }
                         else "Devenez Partenaire Cinéma",
                         style = MaterialTheme.typography.headlineLarge,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Hébergez vos vidéos sur Mux et diffusez gratuitement pour tous les spectateurs.",
+                        text = "Publiez vos films, séries et mangas gratuitement pour tous les spectateurs.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -235,7 +219,7 @@ fun CinemaStudioScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Passez en Compte Cinéma pour héberger vos vidéos sur Mux et publier films, séries et mangas gratuitement dans Faso.cinema.",
+                            text = "Passez en Compte Cinéma pour publier vos films, séries et mangas gratuitement dans Faso.cinema.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -285,129 +269,10 @@ fun CinemaStudioScreen(
                 }
             }
 
-            // Mux Hosting Configuration Card
-            item {
-                Surface(
-                    color = ObsidianCard,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .border(
-                            1.dp,
-                            if (isMuxApiConfigured) EmeraldOffline.copy(alpha = 0.45f) else CinemaGold.copy(alpha = 0.4f),
-                            RoundedCornerShape(16.dp)
-                        )
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(
-                                    imageVector = if (isMuxApiConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudUpload,
-                                    contentDescription = null,
-                                    tint = if (isMuxApiConfigured) EmeraldOffline else CinemaGold
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "Hébergement Vidéo Mux",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (isMuxApiConfigured) {
-                                            "API Mux active • Streaming HLS (.m3u8) & Direct Upload prêts"
-                                        } else {
-                                            "Playback ID / URL stream.mux.com actifs • Ajoutez MUX_TOKEN_ID & MUX_TOKEN_SECRET dans Secrets pour l'envoi direct"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary
-                                    )
-                                }
-                            }
-                            if (isMuxApiConfigured) {
-                                IconButton(
-                                    onClick = onRefreshMuxAssets,
-                                    enabled = !isMuxLoading
-                                ) {
-                                    if (isMuxLoading) {
-                                        CircularProgressIndicator(Modifier.size(18.dp), color = CinemaGold, strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Filled.Refresh, contentDescription = "Actualiser Mux", tint = CinemaGold)
-                                    }
-                                }
-                            }
-                        }
-
-                        if (muxAssets.isNotEmpty()) {
-                            Text(
-                                text = "Vidéos prêtes sur votre compte Mux (${muxAssets.size}) :",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CinemaGold
-                            )
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(muxAssets, key = { it.assetId }) { asset ->
-                                    Surface(
-                                        color = ObsidianElevated,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .width(170.dp)
-                                            .border(1.dp, OutlineSubtle, RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                preselectedMuxAsset = asset
-                                                showPublishDialog = true
-                                            }
-                                    ) {
-                                        Column {
-                                            AsyncImage(
-                                                model = ImageRequest.Builder(LocalContext.current)
-                                                    .data(asset.thumbnailUrl)
-                                                    .crossfade(true)
-                                                    .build(),
-                                                contentDescription = asset.playbackId,
-                                                contentScale = ContentScale.Crop,
-                                                placeholder = painterResource(id = R.drawable.img_studio_banner),
-                                                error = painterResource(id = R.drawable.img_studio_banner),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(82.dp)
-                                            )
-                                            Column(modifier = Modifier.padding(8.dp)) {
-                                                Text(
-                                                    text = "Mux • ${asset.durationMinutes} min",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = CinemaGold,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    text = asset.playbackId,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = TextSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // Publish CTA
             item {
                 Button(
-                    onClick = {
-                        preselectedMuxAsset = null
-                        showPublishDialog = true
-                    },
+                    onClick = { showPublishDialog = true },
                     colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -449,7 +314,7 @@ fun CinemaStudioScreen(
                             Spacer(Modifier.height(10.dp))
                             Text("Aucune publication pour l'instant", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Appuyez sur « Publier un Film, Série ou Manga » pour héberger sur Mux et diffuser gratuitement.",
+                                "Appuyez sur « Publier un Film, Série ou Manga » pour diffuser gratuitement.",
                                 color = TextSecondary,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -459,7 +324,6 @@ fun CinemaStudioScreen(
             } else {
                 items(myPublications, key = { it.id }) { item ->
                     val pubReviews = studioReviews.filter { it.mediaId == item.id }
-                    val isMuxHosted = MuxMediaHelper.isMuxSource(item.videoUrl)
                     Surface(
                         color = ObsidianCard,
                         shape = RoundedCornerShape(14.dp),
@@ -496,7 +360,7 @@ fun CinemaStudioScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${item.sectionEnum().label} • ${item.category}" + if (isMuxHosted) " • Mux HLS" else " • Gratuit",
+                                    text = "${item.sectionEnum().label} • ${item.category} • Gratuit",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CinemaGold
                                 )
@@ -511,7 +375,7 @@ fun CinemaStudioScreen(
                                     onClick = { episodeTargetMedia = item },
                                     modifier = Modifier.testTag("studio_add_episode_${item.id}")
                                 ) {
-                                    Icon(Icons.Filled.PlaylistAdd, contentDescription = "Ajouter épisode", tint = CinemaGold)
+                                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Ajouter épisode", tint = CinemaGold)
                                 }
                             }
                             IconButton(onClick = { onDeleteMedia(item.id) }) {
@@ -716,7 +580,7 @@ fun CinemaStudioScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Un jeu d'exemple complet se trouve dans assets/catalog_demo.json et le guide + script Python automatisé (push vers Firestore REST / JSON + Mux) est fourni dans docs/CATALOG_DATABASE_GUIDE.md et docs/push_catalog_item.py.",
+                            text = "Un jeu d'exemple complet se trouve dans assets/catalog_demo.json et le guide + script Python automatisé (push vers Firestore REST / JSON) est fourni dans docs/CATALOG_DATABASE_GUIDE.md et docs/push_catalog_item.py.",
                             style = MaterialTheme.typography.bodySmall,
                             color = CinemaGold
                         )
@@ -735,20 +599,10 @@ fun CinemaStudioScreen(
         PublishMediaDialog(
             creatorName = userAccount?.cinemaName?.ifBlank { userAccount.displayName } ?: "Studio Faso",
             isLoading = isActionLoading,
-            isMuxApiConfigured = isMuxApiConfigured,
-            muxAssets = muxAssets,
-            initialMuxAsset = preselectedMuxAsset,
-            muxUploadStage = muxUploadStage,
-            muxUploadProgress = muxUploadProgress,
-            onUploadVideoToMux = onUploadVideoToMux,
-            onDismiss = {
-                showPublishDialog = false
-                preselectedMuxAsset = null
-            },
+            onDismiss = { showPublishDialog = false },
             onSubmit = { media ->
                 onPublishMedia(media) {
                     showPublishDialog = false
-                    preselectedMuxAsset = null
                 }
             }
         )
@@ -779,12 +633,6 @@ private fun StudioStatCard(
 private fun PublishMediaDialog(
     creatorName: String,
     isLoading: Boolean,
-    isMuxApiConfigured: Boolean,
-    muxAssets: List<MuxAssetSummary>,
-    initialMuxAsset: MuxAssetSummary?,
-    muxUploadStage: String?,
-    muxUploadProgress: Float?,
-    onUploadVideoToMux: (Uri, (MuxAssetSummary) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onSubmit: (CatalogMedia) -> Unit
 ) {
@@ -793,29 +641,11 @@ private fun PublishMediaDialog(
     var section by remember { mutableStateOf(MediaSection.FILMS) }
     var category by remember { mutableStateOf("Drame") }
     var releaseYearText by remember { mutableStateOf("2026") }
-    var durationText by remember(initialMuxAsset) {
-        mutableStateOf((initialMuxAsset?.durationMinutes ?: 95).toString())
-    }
+    var durationText by remember { mutableStateOf("95") }
     var maturityRating by remember { mutableStateOf("+12") }
-    var videoUrl by remember(initialMuxAsset) {
-        mutableStateOf(initialMuxAsset?.hlsUrl ?: CuratedCatalog.sampleStreams.first().second)
-    }
-    var posterUrl by remember(initialMuxAsset) {
-        mutableStateOf(initialMuxAsset?.thumbnailUrl ?: CuratedCatalog.samplePosters.first().second)
-    }
+    var videoUrl by remember { mutableStateOf(CuratedCatalog.sampleStreams.first().second) }
+    var posterUrl by remember { mutableStateOf(CuratedCatalog.samplePosters.first().second) }
     var featured by remember { mutableStateOf(false) }
-
-    val videoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            onUploadVideoToMux(uri) { asset ->
-                videoUrl = asset.hlsUrl
-                posterUrl = asset.thumbnailUrl
-                durationText = asset.durationMinutes.toString()
-            }
-        }
-    }
 
     val episodeUrls = remember {
         mutableStateListOf(
@@ -823,8 +653,6 @@ private fun PublishMediaDialog(
             MediaEpisode(2, "Épisode 2 : Révélation", 25, CuratedCatalog.sampleStreams[1].second)
         )
     }
-
-    val detectedMuxPlaybackId = remember(videoUrl) { MuxMediaHelper.extractPlaybackId(videoUrl) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -855,7 +683,7 @@ private fun PublishMediaDialog(
                     }
                 }
 
-                // Mux Video Hosting Upload & Source Block
+                // Video Source Block
                 item {
                     Surface(
                         color = ObsidianElevated,
@@ -868,95 +696,14 @@ private fun PublishMediaDialog(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Hébergement vidéo Mux", style = MaterialTheme.typography.labelLarge, color = CinemaGold)
-
-                            if (isMuxApiConfigured) {
-                                OutlinedButton(
-                                    onClick = {
-                                        videoPickerLauncher.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                                        )
-                                    },
-                                    enabled = muxUploadStage == null,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("mux_upload_video_button")
-                                ) {
-                                    Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = CinemaGold)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = if (muxUploadStage == null) "Téléverser une vidéo sur Mux" else "Envoi en cours...",
-                                        color = CinemaGold
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "Collez un Playback ID Mux (ou URL stream.mux.com). Pour téléverser directement depuis le téléphone, configurez MUX_TOKEN_ID et MUX_TOKEN_SECRET dans les Secrets.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                            }
-
-                            if (muxUploadStage != null) {
-                                Text(muxUploadStage, style = MaterialTheme.typography.labelSmall, color = EmeraldOffline)
-                                LinearProgressIndicator(
-                                    progress = { muxUploadProgress ?: 0.5f },
-                                    color = EmeraldOffline,
-                                    trackColor = ObsidianCard,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            if (muxAssets.isNotEmpty()) {
-                                Text("Ou choisir une vidéo déjà sur Mux :", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    muxAssets.take(4).forEach { asset ->
-                                        val selected = videoUrl == asset.hlsUrl
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = {
-                                                videoUrl = asset.hlsUrl
-                                                posterUrl = asset.thumbnailUrl
-                                                durationText = asset.durationMinutes.toString()
-                                            },
-                                            label = { Text("Mux ${asset.playbackId.take(8)}…", style = MaterialTheme.typography.labelSmall) }
-                                        )
-                                    }
-                                }
-                            }
-
+                            Text("Source vidéo (HTTPS)", style = MaterialTheme.typography.labelLarge, color = CinemaGold)
                             OutlinedTextField(
                                 value = videoUrl,
                                 onValueChange = { videoUrl = it },
-                                label = { Text("Mux Playback ID ou URL (.m3u8 / MP4)") },
+                                label = { Text("URL vidéo (.mp4 ou .m3u8)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-
-                            if (detectedMuxPlaybackId != null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Mux HLS prêt : $detectedMuxPlaybackId",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = EmeraldOffline,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            posterUrl = MuxMediaHelper.resolveThumbnailUrl(detectedMuxPlaybackId) ?: posterUrl
-                                        }
-                                    ) {
-                                        Text("Miniature Mux", color = CinemaGold)
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -1147,17 +894,15 @@ private fun PublishMediaDialog(
                 onClick = {
                     val year = (releaseYearText.toLongOrNull() ?: 2026L).coerceIn(1950L, 2035L)
                     val dur = (durationText.toLongOrNull() ?: 90L).coerceIn(1L, 600L)
-                    val normalizedMain = MuxMediaHelper.resolveStreamUrl(videoUrl)
+                    val normalizedMain = VideoVariantHelper.resolveStreamUrl(videoUrl)
                     val episodesMap = if (section == MediaSection.FILMS) {
                         emptyList()
                     } else {
                         episodeUrls.map {
-                            it.copy(videoUrl = MuxMediaHelper.resolveStreamUrl(it.videoUrl.ifBlank { normalizedMain })).toMap()
+                            it.copy(videoUrl = VideoVariantHelper.resolveStreamUrl(it.videoUrl.ifBlank { normalizedMain })).toMap()
                         }
                     }
-                    val finalPoster = posterUrl.trim().ifBlank {
-                        MuxMediaHelper.resolveThumbnailUrl(normalizedMain).orEmpty()
-                    }
+                    val finalPoster = posterUrl.trim()
                     onSubmit(
                         CatalogMedia(
                             creatorName = creatorName,
@@ -1179,7 +924,7 @@ private fun PublishMediaDialog(
                         )
                     )
                 },
-                enabled = !isLoading && muxUploadStage == null && title.trim().length >= 2 && synopsis.trim().length >= 10 && videoUrl.trim().length >= 5,
+                enabled = !isLoading && title.trim().length >= 2 && synopsis.trim().length >= 10 && videoUrl.trim().length >= 5,
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
             ) {
                 if (isLoading) CircularProgressIndicator(Modifier.size(18.dp), color = TextPrimary)
