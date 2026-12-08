@@ -19,6 +19,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CI_GRADLE_JVMARGS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
 
 jobs:
   build-debug:
@@ -51,13 +52,19 @@ jobs:
           fi
           echo "Using sdkmanager: $SDKMANAGER"
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
-          echo "Installed platforms:"
-          ls -la "$SDK_DIR/platforms" || true
-          echo "Installed build-tools:"
-          ls -la "$SDK_DIR/build-tools" || true
+          if [ ! -f "$SDK_DIR/platforms/android-36.1/android.jar" ]; then
+            echo "ERREUR: platforms/android-36.1/android.jar introuvable dans $SDK_DIR"
+            ls -la "$SDK_DIR/platforms" || true
+            exit 1
+          fi
+          if [ ! -x "$SDK_DIR/build-tools/36.0.0/aapt2" ]; then
+            echo "ERREUR: build-tools/36.0.0/aapt2 introuvable ou non exécutable dans $SDK_DIR"
+            ls -la "$SDK_DIR/build-tools" || true
+            exit 1
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -71,48 +78,52 @@ jobs:
             sed -i 's/\r$//' gradlew
             chmod +x gradlew
           fi
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -f debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK
+      - name: Build Debug APK & Run Unit Tests
         run: |
           set -o pipefail
+          GRADLE_CMD="gradle"
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-build.log
-          else
-            gradle :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-build.log
+            GRADLE_CMD="./gradlew"
           fi
-
-      - name: Run unit tests
-        run: |
-          set -o pipefail
-          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee -a gradle-build.log
-          else
-            gradle :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee -a gradle-build.log
-          fi
+          "$GRADLE_CMD" :app:assembleDebug :app:testDebugUnitTest \
+            "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
+            -Dorg.gradle.workers.max=2 \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache \
+            --console=plain \
+            --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Print Failure Diagnostics
         if: failure()
         run: |
           if [ -f gradle-build.log ]; then
-            echo "=== LAST 120 LINES OF GRADLE LOG ==="
-            tail -n 120 gradle-build.log
+            echo "=== KEY ERRORS & FAILURE SUMMARY ==="
+            grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-build.log | head -n 60 || true
+            echo "=== FAILURE BLOCK (HEAD) ==="
+            awk '/^FAILURE: Build failed/,0' gradle-build.log | head -n 90 || true
+            echo "=== LAST 40 LINES OF GRADLE LOG ==="
+            tail -n 40 gradle-build.log || true
             {
-              echo "### Dernières lignes du journal Gradle en échec"
+              echo "### Résumé de l'erreur Gradle"
               echo '```text'
-              tail -n 80 gradle-build.log
+              grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-build.log | head -n 40 || true
+              echo "---"
+              awk '/^FAILURE: Build failed/,0' gradle-build.log | head -n 70 || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -166,7 +177,7 @@ jobs:
             SDKMANAGER="$(command -v sdkmanager || true)"
           fi
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
 
@@ -190,7 +201,7 @@ jobs:
             echo "Secrets manquants : ajoutez KEYSTORE_BASE64, STORE_PASSWORD et KEY_PASSWORD dans Settings > Secrets and variables > Actions."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > my-upload-key.jks
 
       - name: Build Release APK and Bundle (AAB)
         env:
@@ -199,18 +210,42 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
+          GRADLE_CMD="gradle"
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-release.log
-          else
-            gradle :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-release.log
+            GRADLE_CMD="./gradlew"
           fi
+          "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
+            "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
+            -Dorg.gradle.workers.max=2 \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache \
+            --console=plain \
+            --stacktrace 2>&1 | tee gradle-release.log
 
       - name: Print Release Failure Diagnostics
         if: failure()
         run: |
           if [ -f gradle-release.log ]; then
-            tail -n 120 gradle-release.log
+            grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-release.log | head -n 60 || true
+            awk '/^FAILURE: Build failed/,0' gradle-release.log | head -n 90 || true
+            {
+              echo "### Résumé de l'erreur Gradle Release"
+              echo '```text'
+              grep -nE "^(e: |FAILURE:|Execution failed|Caused by:)" gradle-release.log | head -n 40 || true
+              echo "---"
+              awk '/^FAILURE: Build failed/,0' gradle-release.log | head -n 70 || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Upload Release Failure Logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-release-failure-diagnostics
+          path: gradle-release.log
+          if-no-files-found: ignore
 
       - name: Upload Release APK & AAB artifacts
         uses: actions/upload-artifact@v7
