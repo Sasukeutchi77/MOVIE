@@ -39,12 +39,25 @@ jobs:
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "Using Android SDK at: $SDK_DIR"
+          if [ ! -w "$SDK_DIR" ] && command -v sudo >/dev/null 2>&1; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_DIR" || true
+          fi
           mkdir -p "$SDK_DIR/licenses"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          grep -q "24333f8a63b6825ea9c5514f83c2829b004d1fee" "$SDK_DIR/licenses/android-sdk-license" 2>/dev/null || printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" >> "$SDK_DIR/licenses/android-sdk-license"
+          grep -q "84831b9409646a918e30573bab4c9c91346d8abd" "$SDK_DIR/licenses/android-sdk-preview-license" 2>/dev/null || printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" >> "$SDK_DIR/licenses/android-sdk-preview-license"
+          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -Vr | head -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
+          echo "Installed platforms:"
+          ls -la "$SDK_DIR/platforms" || true
+          echo "Installed build-tools:"
+          ls -la "$SDK_DIR/build-tools" || true
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -76,18 +89,34 @@ jobs:
         run: |
           set -o pipefail
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee gradle-build.log
+            ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-build.log
           else
-            gradle :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee gradle-build.log
+            gradle :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-build.log
           fi
 
       - name: Run unit tests
         run: |
           set -o pipefail
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee -a gradle-build.log
+            ./gradlew :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee -a gradle-build.log
           else
-            gradle :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace 2>&1 | tee -a gradle-build.log
+            gradle :app:testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee -a gradle-build.log
+          fi
+
+      - name: Print Failure Diagnostics
+        if: failure()
+        run: |
+          if [ -f gradle-build.log ]; then
+            echo "=== LAST 120 LINES OF GRADLE LOG ==="
+            tail -n 120 gradle-build.log
+            {
+              echo "### Dernières lignes du journal Gradle en échec"
+              echo '```text'
+              tail -n 80 gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Aucun fichier gradle-build.log trouvé."
           fi
 
       - name: Upload Failure Logs & Test Reports
@@ -126,11 +155,19 @@ jobs:
       - name: Accept Android SDK licenses & ensure SDK 36.1
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ ! -w "$SDK_DIR" ] && command -v sudo >/dev/null 2>&1; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_DIR" || true
+          fi
           mkdir -p "$SDK_DIR/licenses"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          grep -q "24333f8a63b6825ea9c5514f83c2829b004d1fee" "$SDK_DIR/licenses/android-sdk-license" 2>/dev/null || printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" >> "$SDK_DIR/licenses/android-sdk-license"
+          grep -q "84831b9409646a918e30573bab4c9c91346d8abd" "$SDK_DIR/licenses/android-sdk-preview-license" 2>/dev/null || printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" >> "$SDK_DIR/licenses/android-sdk-preview-license"
+          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -Vr | head -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "platform-tools" || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
           fi
 
       - name: Setup Gradle
@@ -161,10 +198,18 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -o pipefail
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace
+            ./gradlew :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-release.log
           else
-            gradle :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --stacktrace
+            gradle :app:assembleRelease :app:bundleRelease -Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2 --no-configuration-cache --console=plain --stacktrace 2>&1 | tee gradle-release.log
+          fi
+
+      - name: Print Release Failure Diagnostics
+        if: failure()
+        run: |
+          if [ -f gradle-release.log ]; then
+            tail -n 120 gradle-release.log
           fi
 
       - name: Upload Release APK & AAB artifacts

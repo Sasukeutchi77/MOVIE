@@ -449,7 +449,7 @@ fun MediaDetailScreen(
                     if (allEpisodes.size == 1) {
                         OutlinedButton(
                             onClick = {
-                                if (resumeDownloaded && firstDl != null) {
+                                if (resumeDownloaded) {
                                     onDeleteDownload(firstDl.downloadKey)
                                 } else {
                                     pendingQualityPicker = resumeEpisode to QualityPickerPurpose.DOWNLOAD_OFFLINE
@@ -673,7 +673,7 @@ fun MediaDetailScreen(
                                     Text(chap.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         text = if (isChapDone) {
-                                            "${chap.pages.size} planches • Hors-ligne (${chapDl?.sizeMbLabel})"
+                                            "${chap.pages.size} planches • Hors-ligne (${chapDl.sizeMbLabel})"
                                         } else {
                                             "${chap.pages.size} planches • Webtoon / Page à page"
                                         },
@@ -685,7 +685,7 @@ fun MediaDetailScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = {
-                                        if (isChapDone && chapDl != null) {
+                                        if (isChapDone) {
                                             onDeleteDownload(chapDl.downloadKey)
                                         } else if (!isChapBusy) {
                                             onDownloadMangaChapter(chap)
@@ -702,7 +702,7 @@ fun MediaDetailScreen(
                                 Text("Lire", color = CinemaGold, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (isChapBusy && chapDl != null) {
+                        if (isChapBusy) {
                             Spacer(Modifier.height(8.dp))
                             LinearProgressIndicator(
                                 progress = { chapDl.progressPercent / 100f },
@@ -848,7 +848,7 @@ fun MediaDetailScreen(
                                     )
                                     Text(
                                         text = if (isCompleted) {
-                                            "${ep.durationMinutes} min • Hors-ligne (${dl?.sizeMbLabel} • ${dl?.qualityLabel})"
+                                            "${ep.durationMinutes} min • Hors-ligne (${dl.sizeMbLabel} • ${dl.qualityLabel})"
                                         } else {
                                             "${ep.durationMinutes} min • ${epVariant.quality} (~${epVariant.estimatedSizeMb} Mo)"
                                         },
@@ -860,7 +860,7 @@ fun MediaDetailScreen(
 
                             IconButton(
                                 onClick = {
-                                    if (isCompleted && dl != null) {
+                                    if (isCompleted) {
                                         onDeleteDownload(dl.downloadKey)
                                     } else if (!isDownloading) {
                                         pendingQualityPicker = ep to QualityPickerPurpose.DOWNLOAD_OFFLINE
@@ -877,7 +877,7 @@ fun MediaDetailScreen(
                                 )
                             }
                         }
-                        if (isDownloading && dl != null) {
+                        if (isDownloading) {
                             Spacer(Modifier.height(8.dp))
                             LinearProgressIndicator(
                                 progress = { dl.progressPercent / 100f },

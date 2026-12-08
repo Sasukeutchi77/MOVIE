@@ -43,9 +43,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BrightnessHigh
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
@@ -62,7 +63,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -767,7 +767,7 @@ fun VideoPlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            Icon(Icons.Filled.Chat, contentDescription = "Chat", tint = TextPrimary, modifier = Modifier.size(14.dp))
+                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Chat", tint = TextPrimary, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Chat (${watchPartyMessages.size})", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
                         }
@@ -902,7 +902,7 @@ fun VideoPlayerScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = playerErrorMessage!!,
+                                text = playerErrorMessage.orEmpty(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center
@@ -994,7 +994,7 @@ fun VideoPlayerScreen(
                             )
                             Spacer(Modifier.width(5.dp))
                             val activeLabel = if (isPlayingOffline) {
-                                "Hors-ligne (${localDownload?.qualityLabel ?: selectedQuality.resolutionTag})"
+                                "Hors-ligne (${localDownload.qualityLabel})"
                             } else {
                                 "Streaming ${selectedQuality.resolutionTag}"
                             }
@@ -1090,12 +1090,12 @@ fun VideoPlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
-                            val labelText = gestureHudLabel!!
+                            val labelText = gestureHudLabel.orEmpty()
                             if (labelText.startsWith("Luminosité")) {
                                 Icon(Icons.Filled.BrightnessHigh, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                             } else if (labelText.startsWith("Volume")) {
-                                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CinemaGold, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(

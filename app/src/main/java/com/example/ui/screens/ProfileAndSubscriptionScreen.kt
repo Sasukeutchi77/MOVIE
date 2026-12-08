@@ -552,8 +552,7 @@ fun ProfileAndSubscriptionScreen(
         )
     }
 
-    if (pinPromptProfile != null) {
-        val target = pinPromptProfile!!
+    pinPromptProfile?.let { target ->
         AlertDialog(
             onDismissRequest = { pinPromptProfile = null },
             containerColor = ObsidianCard,
@@ -574,9 +573,9 @@ fun ProfileAndSubscriptionScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (pinError != null) {
+                    pinError?.let { err ->
                         Spacer(Modifier.height(6.dp))
-                        Text(pinError!!, color = CrimsonPrimary, style = MaterialTheme.typography.labelSmall)
+                        Text(err, color = CrimsonPrimary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             },

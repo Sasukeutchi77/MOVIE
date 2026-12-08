@@ -276,9 +276,10 @@ class FasoCinemaViewModel(
             val result = GoogleSignInHelper.signInWithGoogle(activityContext)
             result.onSuccess { user ->
                 val current = (userAccountState.value as? UiState.Success)?.data ?: UserAccount()
-                val updatedAccount = if (!user.displayName.isNullOrBlank() && current.displayName == "Cinéphile Faso") {
-                    repository.updateDisplayName(user.displayName!!)
-                    current.copy(displayName = user.displayName!!)
+                val googleDisplayName = user.displayName?.trim()?.takeIf { it.isNotEmpty() }
+                val updatedAccount = if (googleDisplayName != null && current.displayName == "Cinéphile Faso") {
+                    repository.updateDisplayName(googleDisplayName)
+                    current.copy(displayName = googleDisplayName)
                 } else current
                 runCatching {
                     cloudRepository?.ensureUserDocument(user.uid, updatedAccount, user.email)
