@@ -1,6 +1,6 @@
 {
   "name": "Faso.cinema",
-  "description": "Application Android de streaming et téléchargement hors-ligne de films, séries et mangas avec recommandations personnalisées, profils sécurisés, abonnements mensuels et comptes Cinéma.",
+  "description": "Application Android gratuite de streaming et téléchargement hors-ligne de films, séries et mangas avec lecteur de scans, Watch Party synchronisé, recommandations personnalisées, profils sécurisés et Studio Cinéma.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

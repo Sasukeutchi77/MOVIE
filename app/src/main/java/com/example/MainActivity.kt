@@ -404,13 +404,23 @@ fun FasoCinemaAppShell() {
                     viewModel.joinWatchParty(code) { room, found ->
                         showWatchPartyLobby = false
                         detailMedia = null
+                        val fallbackStream = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                        val epNum = room.episodeNumber.coerceAtLeast(1)
                         val target = found ?: CatalogMedia(
                             id = room.mediaId,
                             title = room.mediaTitle,
                             posterUrl = room.posterUrl,
-                            videoUrl = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                            videoUrl = fallbackStream,
+                            episodes = listOf(
+                                MediaEpisode(
+                                    number = epNum,
+                                    title = "Épisode $epNum",
+                                    durationMinutes = 24,
+                                    videoUrl = fallbackStream
+                                ).toMap()
+                            )
                         )
-                        playingState = ActivePlayRequest(target, room.episodeNumber, downloadQuality)
+                        playingState = ActivePlayRequest(target, epNum, downloadQuality)
                     }
                 },
                 onDismiss = { showWatchPartyLobby = false }
@@ -677,13 +687,23 @@ fun FasoCinemaAppShell() {
                 onJoinRoom = { code ->
                     viewModel.joinWatchParty(code) { room, found ->
                         showWatchPartyLobby = false
+                        val fallbackStream = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                        val epNum = room.episodeNumber.coerceAtLeast(1)
                         val target = found ?: CatalogMedia(
                             id = room.mediaId,
                             title = room.mediaTitle,
                             posterUrl = room.posterUrl,
-                            videoUrl = com.example.data.catalog.CuratedCatalog.sampleStreams.first().second
+                            videoUrl = fallbackStream,
+                            episodes = listOf(
+                                MediaEpisode(
+                                    number = epNum,
+                                    title = "Épisode $epNum",
+                                    durationMinutes = 24,
+                                    videoUrl = fallbackStream
+                                ).toMap()
+                            )
                         )
-                        playingState = ActivePlayRequest(target, room.episodeNumber, downloadQuality)
+                        playingState = ActivePlayRequest(target, epNum, downloadQuality)
                     }
                 },
                 onDismiss = { showWatchPartyLobby = false }

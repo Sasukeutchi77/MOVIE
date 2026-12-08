@@ -687,6 +687,15 @@ class FasoCinemaViewModel(
 
     fun resumeDownload(download: OfflineDownloadEntity) {
         val matching = catalog.value.firstOrNull { it.id == download.mediaId } ?: return
+        if (download.isMangaChapterDownload) {
+            val chapter = matching.mangaChapters.firstOrNull { it.number == download.episodeNumber }
+            if (chapter == null) {
+                _statusMessage.value = "Chapitre introuvable pour reprendre le téléchargement"
+                return
+            }
+            downloadMangaChapter(matching, chapter)
+            return
+        }
         val episode = matching.parsedEpisodes().firstOrNull { it.number == download.episodeNumber }
             ?: MediaEpisode(
                 number = download.episodeNumber,
@@ -806,12 +815,17 @@ class FasoCinemaViewModel(
 
     fun publishCinemaMedia(media: CatalogMedia, onSuccess: () -> Unit) {
         viewModelScope.launch {
-            _isActionLoading.value = true
             val resolvedStream = VideoVariantHelper.resolveStreamUrl(media.videoUrl)
+            if (!resolvedStream.startsWith("https://", ignoreCase = true)) {
+                _statusMessage.value = "L'URL vidéo doit commencer par https://"
+                return@launch
+            }
+            _isActionLoading.value = true
             val resolvedPoster = media.posterUrl.trim()
             val normalizedEpisodes = media.episodes.map { epMap ->
                 val ep = MediaEpisode.fromMap(epMap)
-                val epStream = VideoVariantHelper.resolveStreamUrl(ep.videoUrl.ifBlank { resolvedStream })
+                val rawEpStream = VideoVariantHelper.resolveStreamUrl(ep.videoUrl.ifBlank { resolvedStream })
+                val epStream = if (rawEpStream.startsWith("https://", ignoreCase = true)) rawEpStream else resolvedStream
                 ep.copy(
                     videoUrl = epStream,
                     variants = VideoVariantHelper.buildQualityVariants(epStream, ep.durationMinutes, ep.variants)
@@ -860,10 +874,14 @@ class FasoCinemaViewModel(
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
+            val resolvedStream = VideoVariantHelper.resolveStreamUrl(rawVideoUrl.ifBlank { media.videoUrl })
+            if (!resolvedStream.startsWith("https://", ignoreCase = true)) {
+                _statusMessage.value = "L'URL vidéo de l'épisode doit commencer par https://"
+                return@launch
+            }
             _isActionLoading.value = true
             val existingEpisodes = media.parsedEpisodes()
             val nextNumber = (existingEpisodes.maxOfOrNull { it.number } ?: 0) + 1
-            val resolvedStream = VideoVariantHelper.resolveStreamUrl(rawVideoUrl.ifBlank { media.videoUrl })
             val newEp = MediaEpisode(
                 number = nextNumber,
                 seasonNumber = seasonNumber.coerceAtLeast(1),
@@ -984,10 +1002,11 @@ class FasoCinemaViewModel(
     }
 
     fun leaveOrEndWatchParty() {
+        val currentRoomId = _activeWatchPartyRoomId.value ?: return
         val room = activeWatchPartyRoom.value
         val uid = firebaseUser.value?.uid
         _activeWatchPartyRoomId.value = null
-        if (room != null && uid != null && room.hostUid == uid && cloudRepository != null) {
+        if (room != null && room.id == currentRoomId && uid != null && room.hostUid == uid && cloudRepository != null) {
             viewModelScope.launch {
                 cloudRepository.endWatchPartyRoom(room.id)
             }

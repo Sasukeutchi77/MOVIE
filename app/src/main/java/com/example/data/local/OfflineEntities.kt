@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.io.File
 import java.util.Locale
 
 enum class DownloadStatus {
@@ -47,6 +48,15 @@ data class OfflineDownloadEntity(
 
     val totalMbLabel: String
         get() = String.format(Locale.FRANCE, "%.1f Mo", totalBytes / (1024.0 * 1024.0))
+
+    val isMangaChapterDownload: Boolean
+        get() = downloadKey.startsWith("manga:") || qualityLabel.equals("SCANS", ignoreCase = true)
+
+    fun isPlayableOfflineVideoFile(): Boolean {
+        if (status != DownloadStatus.COMPLETED.name || isMangaChapterDownload) return false
+        val target = File(localFilePath)
+        return target.exists() && target.isFile && target.length() > 0L
+    }
 }
 
 @Entity(tableName = "cached_catalog")

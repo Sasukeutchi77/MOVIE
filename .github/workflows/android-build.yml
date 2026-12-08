@@ -19,7 +19,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  CI_GRADLE_JVMARGS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+  CI_GRADLE_JVMARGS: "-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
 jobs:
   build-debug:
@@ -87,6 +87,7 @@ jobs:
           fi
 
       - name: Build Debug APK
+        id: build_debug
         run: |
           set -o pipefail
           GRADLE_CMD="gradle"
@@ -95,8 +96,8 @@ jobs:
           fi
           "$GRADLE_CMD" :app:assembleDebug \
             "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
-            -Dkotlin.compiler.execution.strategy=daemon \
-            -Dorg.gradle.workers.max=2 \
+            -Pkotlin.compiler.execution.strategy=daemon \
+            --max-workers=2 \
             --no-daemon \
             --no-build-cache \
             --no-configuration-cache \
@@ -112,8 +113,8 @@ jobs:
           fi
           "$GRADLE_CMD" :app:testDebugUnitTest \
             "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
-            -Dkotlin.compiler.execution.strategy=daemon \
-            -Dorg.gradle.workers.max=2 \
+            -Pkotlin.compiler.execution.strategy=daemon \
+            --max-workers=2 \
             --no-daemon \
             --no-build-cache \
             --no-configuration-cache \
@@ -139,6 +140,10 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
             fi
           done
+          if ls app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1; then
+            echo "=== FAILED UNIT TESTS ==="
+            grep -nE "<(failure|error)|FAILED" app/build/test-results/testDebugUnitTest/*.xml || true
+          fi
 
       - name: Upload Failure Logs & Test Reports
         if: failure()
@@ -149,9 +154,11 @@ jobs:
             gradle-build.log
             gradle-test.log
             app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
 
       - name: Upload Debug APK artifact
+        if: always() && steps.build_debug.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: faso-cinema-debug-apk
@@ -221,8 +228,8 @@ jobs:
           fi
           "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease \
             "-Dorg.gradle.jvmargs=${CI_GRADLE_JVMARGS}" \
-            -Dkotlin.compiler.execution.strategy=daemon \
-            -Dorg.gradle.workers.max=2 \
+            -Pkotlin.compiler.execution.strategy=daemon \
+            --max-workers=2 \
             --no-daemon \
             --no-build-cache \
             --no-configuration-cache \

@@ -240,9 +240,7 @@ fun VideoPlayerScreen(
         downloads.firstOrNull {
             it.mediaId == media.id &&
                 it.episodeNumber == currentEpisode.number &&
-                it.status == DownloadStatus.COMPLETED.name &&
-                File(it.localFilePath).exists() &&
-                File(it.localFilePath).length() > 0L
+                it.isPlayableOfflineVideoFile()
         }
     }
 
@@ -1286,7 +1284,7 @@ fun VideoPlayerScreen(
                         val epDownloaded = downloads.any {
                             it.mediaId == media.id &&
                                 it.episodeNumber == ep.number &&
-                                it.status == DownloadStatus.COMPLETED.name
+                                it.isPlayableOfflineVideoFile()
                         }
                         Surface(
                             color = if (active) CrimsonPrimary else ObsidianCard,

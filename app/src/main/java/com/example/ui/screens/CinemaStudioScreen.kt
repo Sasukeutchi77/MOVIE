@@ -685,6 +685,7 @@ private fun PublishMediaDialog(
 
                 // Video Source Block
                 item {
+                    val isHttpsVideo = videoUrl.trim().startsWith("https://", ignoreCase = true)
                     Surface(
                         color = ObsidianElevated,
                         shape = RoundedCornerShape(12.dp),
@@ -701,6 +702,10 @@ private fun PublishMediaDialog(
                                 value = videoUrl,
                                 onValueChange = { videoUrl = it },
                                 label = { Text("URL vidéo (.mp4 ou .m3u8)") },
+                                isError = videoUrl.isNotBlank() && !isHttpsVideo,
+                                supportingText = if (videoUrl.isNotBlank() && !isHttpsVideo) {
+                                    { Text("Le lien doit commencer par https://", color = CrimsonPrimary) }
+                                } else null,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -924,7 +929,11 @@ private fun PublishMediaDialog(
                         )
                     )
                 },
-                enabled = !isLoading && title.trim().length >= 2 && synopsis.trim().length >= 10 && videoUrl.trim().length >= 5,
+                enabled = !isLoading &&
+                    title.trim().length >= 2 &&
+                    synopsis.trim().length >= 10 &&
+                    videoUrl.trim().startsWith("https://", ignoreCase = true) &&
+                    (posterUrl.isBlank() || posterUrl.trim().startsWith("https://", ignoreCase = true)),
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
             ) {
                 if (isLoading) CircularProgressIndicator(Modifier.size(18.dp), color = TextPrimary)

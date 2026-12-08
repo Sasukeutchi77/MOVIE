@@ -137,11 +137,13 @@ fun MediaDetailScreen(
     var reviewComment by remember { mutableStateOf("") }
 
     val downloadsMap = remember(downloads, media.id) {
-        downloads.filter { it.mediaId == media.id }.associateBy { it.episodeNumber }
+        downloads
+            .filter { it.mediaId == media.id && !it.isMangaChapterDownload }
+            .associateBy { it.episodeNumber }
     }
     val allSeasonDownloaded = remember(seasonEpisodes, downloadsMap) {
         seasonEpisodes.isNotEmpty() && seasonEpisodes.all {
-            downloadsMap[it.number]?.status == DownloadStatus.COMPLETED.name
+            downloadsMap[it.number]?.isPlayableOfflineVideoFile() == true
         }
     }
 
@@ -364,7 +366,7 @@ fun MediaDetailScreen(
 
                 // Primary Play CTA
                 val firstDl = downloadsMap[resumeEpisode.number]
-                val resumeDownloaded = firstDl?.status == DownloadStatus.COMPLETED.name
+                val resumeDownloaded = firstDl?.isPlayableOfflineVideoFile() == true
                 val hasPartialProgress = watchProgress != null && watchProgress.progressFraction in 0.02f..0.95f
 
                 Row(
@@ -398,7 +400,7 @@ fun MediaDetailScreen(
                                     "Reprendre (${selectedQuality.resolutionTag})"
                                 }
                                 else -> if (allEpisodes.size > 1) {
-                                    "Lire Ep. 1 (${selectedQuality.resolutionTag})"
+                                    "Lire Ep. ${resumeEpisode.number} (${selectedQuality.resolutionTag})"
                                 } else {
                                     "Regarder (${selectedQuality.resolutionTag})"
                                 }
@@ -800,7 +802,7 @@ fun MediaDetailScreen(
 
             items(seasonEpisodes, key = { "s${it.seasonNumber}_e${it.number}" }) { ep ->
                 val dl = downloadsMap[ep.number]
-                val isCompleted = dl?.status == DownloadStatus.COMPLETED.name
+                val isCompleted = dl?.isPlayableOfflineVideoFile() == true
                 val isDownloading = dl?.status == DownloadStatus.DOWNLOADING.name
                 val epVariant = remember(media, ep, selectedQuality) {
                     val list = media.variantsFor(ep)

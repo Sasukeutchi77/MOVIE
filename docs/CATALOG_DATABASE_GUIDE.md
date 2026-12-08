@@ -87,7 +87,7 @@ Votre serveur JSON, bucket S3/GCS, Firebase Hosting ou API REST doit exposer un 
 4. L'application charge le flux, affiche les skeletons pendant la requête, met en cache localement (Room) pour l'accès hors-ligne, et gère automatiquement les erreurs réseau.
 
 ### Option B — Collection Cloud Firestore + Endpoint JSON
-Créez une collection Firestore `catalog_media` avec la structure ci-dessus et exposez une Cloud Function HTTP `GET /catalog.json` qui retourne `{ "catalogVersion": 2, "items": [...] }`. Cela permet :
+Créez une collection Firestore `catalog` avec la structure ci-dessus et exposez une Cloud Function HTTP `GET /catalog.json` qui retourne `{ "catalogVersion": 2, "items": [...] }`. Cela permet :
 - D'ajouter/modifier des titres en temps réel dans la console Firebase ou par script ;
 - De ne nécessiter aucune mise à jour de l'APK côté utilisateurs.
 

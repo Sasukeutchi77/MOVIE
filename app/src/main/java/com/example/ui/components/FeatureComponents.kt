@@ -519,10 +519,15 @@ fun AddEpisodeDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val isHttpsEpisodeUrl = videoUrl.trim().startsWith("https://", ignoreCase = true)
                 OutlinedTextField(
                     value = videoUrl,
                     onValueChange = { videoUrl = it },
                     label = { Text("URL vidéo MP4 ou HLS (.m3u8)") },
+                    isError = videoUrl.isNotBlank() && !isHttpsEpisodeUrl,
+                    supportingText = if (videoUrl.isNotBlank() && !isHttpsEpisodeUrl) {
+                        { Text("Le lien doit commencer par https://", color = CrimsonPrimary) }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -563,7 +568,7 @@ fun AddEpisodeDialog(
                         introEndText.toIntOrNull() ?: 0
                     )
                 },
-                enabled = !isLoading && title.isNotBlank() && videoUrl.isNotBlank(),
+                enabled = !isLoading && title.isNotBlank() && videoUrl.trim().startsWith("https://", ignoreCase = true),
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
             ) {
                 Text("Ajouter l'épisode")

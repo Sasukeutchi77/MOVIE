@@ -463,7 +463,7 @@ fun OfflineScreen(
                     )
                 }
                 val isMangaChapter = remember(dl.downloadKey, dl.qualityLabel) {
-                    dl.downloadKey.startsWith("manga:") || dl.qualityLabel == "SCANS"
+                    dl.isMangaChapterDownload
                 }
                 val fileReady = remember(dl.localFilePath, dl.status) {
                     if (dl.status != DownloadStatus.COMPLETED.name) false

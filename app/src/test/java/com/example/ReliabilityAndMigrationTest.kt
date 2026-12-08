@@ -422,6 +422,131 @@ class ReliabilityAndMigrationTest {
         Thread.sleep(100L)
     }
 
+    @Test
+    fun `manga chapter directory download is never mistaken for a playable offline video`() {
+        val chapterDir = offlineManager.getOfflineMangaChapterDir("manga_collision", 1).apply { mkdirs() }
+        File(chapterDir, "page_1.jpg").writeText("scan_bytes")
+
+        val mangaDownload = OfflineDownloadEntity(
+            downloadKey = "manga:manga_collision:1",
+            mediaId = "manga_collision",
+            episodeNumber = 1,
+            episodeTitle = "Chapitre 1",
+            mediaTitle = "La Lame du Soleil",
+            section = MediaSection.MANGA.name,
+            category = "Manga Scans",
+            posterUrl = "",
+            localFilePath = chapterDir.absolutePath,
+            totalBytes = 1024L,
+            downloadedBytes = 1024L,
+            status = DownloadStatus.COMPLETED.name,
+            durationMinutes = 4,
+            qualityLabel = "SCANS"
+        )
+        assertTrue(mangaDownload.isMangaChapterDownload)
+        assertFalse(mangaDownload.isPlayableOfflineVideoFile())
+
+        val videoFile = File(context.filesDir, "offline_media/manga_collision_1.mp4").apply {
+            parentFile?.mkdirs()
+            writeText("mp4_bytes")
+        }
+        val videoDownload = OfflineDownloadEntity(
+            downloadKey = "manga_collision:1",
+            mediaId = "manga_collision",
+            episodeNumber = 1,
+            episodeTitle = "Épisode 1",
+            mediaTitle = "La Lame du Soleil",
+            section = MediaSection.MANGA.name,
+            category = "Shonen",
+            posterUrl = "",
+            localFilePath = videoFile.absolutePath,
+            totalBytes = 1024L,
+            downloadedBytes = 1024L,
+            status = DownloadStatus.COMPLETED.name,
+            durationMinutes = 24,
+            qualityLabel = "720p"
+        )
+        assertFalse(videoDownload.isMangaChapterDownload)
+        assertTrue(videoDownload.isPlayableOfflineVideoFile())
+    }
+
+    @Test
+    fun `viewModel resumeDownload routes failed manga chapter to manga download and rejects http publish`() = runTest(testDispatcher) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        org.robolectric.Shadows.shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        org.robolectric.Shadows.shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+
+        repository.ensureInitialized()
+        val mangaMedia = CatalogMedia(
+            id = "manga_resume_test",
+            title = "Manga Test",
+            section = MediaSection.MANGA.name,
+            category = "Shonen",
+            videoUrl = "https://example.com/anime.mp4",
+            mangaChapters = listOf(
+                MangaChapter(
+                    number = 1,
+                    title = "Chapitre 1",
+                    pages = listOf(MangaPage(1, "http://insecure.example.com/p1.jpg", "Ouverture", "Scène"))
+                )
+            )
+        )
+        repository.publishCatalogMedia(mangaMedia)
+        val viewModel = FasoCinemaViewModel(
+            repository = repository,
+            offlineManager = offlineManager,
+            dynamicCatalogRepository = dynamicCatalogRepository
+        )
+        viewModel.catalog.first { items -> items.any { it.id == "manga_resume_test" } }
+
+        val chapterDir = offlineManager.getOfflineMangaChapterDir("manga_resume_test", 1)
+        val failedMangaDl = OfflineDownloadEntity(
+            downloadKey = "manga:manga_resume_test:1",
+            mediaId = "manga_resume_test",
+            episodeNumber = 1,
+            episodeTitle = "Chapitre 1",
+            mediaTitle = "Manga Test",
+            section = MediaSection.MANGA.name,
+            category = "Manga Scans",
+            posterUrl = "",
+            localFilePath = chapterDir.absolutePath,
+            totalBytes = 1000L,
+            downloadedBytes = 0L,
+            status = DownloadStatus.FAILED.name,
+            durationMinutes = 1,
+            qualityLabel = "SCANS"
+        )
+        viewModel.resumeDownload(failedMangaDl)
+        testDispatcher.scheduler.advanceUntilIdle()
+        // Routed to startMangaChapterDownload: rejects insecure chapter pages with "planches du manga" message
+        // instead of creating a video download entry.
+        assertTrue(
+            "Unexpected statusMessage: ${viewModel.statusMessage.value}",
+            viewModel.statusMessage.value?.contains("planches", ignoreCase = true) == true
+        )
+        assertNull(db.offlineDao().getDownload("manga_resume_test:1"))
+
+        var publishCalled = false
+        viewModel.publishCinemaMedia(
+            CatalogMedia(
+                id = "http_pub",
+                title = "HTTP Film",
+                synopsis = "Un synopsis suffisamment long",
+                videoUrl = "http://insecure.example.com/movie.mp4"
+            )
+        ) {
+            publishCalled = true
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(publishCalled)
+        assertTrue(viewModel.statusMessage.value?.contains("https://", ignoreCase = true) == true)
+
+        viewModel.viewModelScope.cancel()
+        offlineManager.shutdown()
+        Thread.sleep(100L)
+    }
+
     private fun sampleDownload(key: String, status: DownloadStatus) = OfflineDownloadEntity(
         downloadKey = key,
         mediaId = "m1",
